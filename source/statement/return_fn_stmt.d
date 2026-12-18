@@ -4,6 +4,7 @@ import pegged.grammar;
 
 import language.statement, language.expression;
 import compiler.compiler, compiler.type, compiler.variable;
+import statement.select_stmt;
 
 import std.conv;
 
@@ -40,6 +41,7 @@ class Return_fn_stmt : Statement
 
         this.appendCode(to!string(expr));
         this.appendCode(access.getPullCode());
+        this.appendCode(Select_stmt.discardOpenSelectors(compiler));
         this.appendCode("    rts\n");
     }
 }

@@ -18,6 +18,21 @@ class Select_stmt : Statement
     /** A static register for selector types */
     static string[int] selectType;
 
+    /**
+     * Returns the code that releases the selector value of every SELECT CASE
+     * block that is open at this point (or only those nested inside block `until`).
+     * Must be emitted before leaving a SELECT CASE by RETURN, EXIT, etc.
+     */
+    static string discardOpenSelectors(Compiler compiler, CodeBlock until = null)
+    {
+        string code;
+        foreach (CodeBlock block; compiler.blockStack.enclosed(CodeBlock.TYPE_SELECT, until))
+        {
+            code ~= "    discard" ~ selectType[block.getId()] ~ "\n";
+        }
+        return code;
+    }
+
     /** Compiles the statement */
     void process()
     {

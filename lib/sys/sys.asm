@@ -149,9 +149,9 @@ KERNAL_RDTIM EQU $FFDE
 			pha
 		ELSE
 			sty R0
-			txa
-			tay
+      stx R1
 			ldx R0
+      ldy R1
 		ENDIF
 	ELSE					; Read Jiffy on PET
 		IF !USEIRQ

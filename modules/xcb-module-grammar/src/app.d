@@ -141,7 +141,7 @@ void main(string[] args)
                     FilterSubCmdResonance <- "resonance"i :WS Expression
                     FilterSubCmdPass <-  ("low"i / "band"i / "high"i) :WS "pass"i
 
-            Charset_stmt <- "charset"i (:WS "rom"i / "ram"i)? :WS Expression
+            Charset_stmt <- "charset"i (:WS ("rom"i / "ram"i))? :WS Expression
             Scroll_stmt <- ("h"i / "v"i) "scroll"i :WS Expression
             VMode_stmt <- "vmode"i (:WS VModeSubCmd)+
                 VModeSubCmd <- VModeSubCmdTextBitmap / VModeSubCmdColor /

@@ -5,6 +5,14 @@ NES_NMI SUBROUTINE
   tya
   pha
   php
+  ; The draw loop uses R0, R1 and R2 as scratch registers, which the
+  ; interrupted program may be using too
+  lda R0
+  pha
+  lda R0 + 1
+  pha
+  lda R2
+  pha
   ; Transfer sprite attributes to OAM Memory
   lda #<SPRATTR_TABLE
   sta OAMADDR
@@ -82,6 +90,12 @@ NES_NMI SUBROUTINE
   ; Update frame counter
   inc FC
   ;
+  pla
+  sta R2
+  pla
+  sta R0 + 1
+  pla
+  sta R0
   plp
   pla
   tay

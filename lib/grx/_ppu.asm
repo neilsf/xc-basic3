@@ -51,12 +51,13 @@ OAMDMA        EQU $4014
 	  IF !FPULL
 	    pla
 	  ENDIF
+	  and #%00000011 ; Sprite palette number
 	  sta R0
 	  ldx SN
 	  lda SPRATTR_TABLE + 2,x
 	  and #%11111100
 	  ora R0
-	  lda SPRATTR_TABLE + 2,x
+	  sta SPRATTR_TABLE + 2,x
 	ENDM
 
 	; @TODO - support 8x16 sprites

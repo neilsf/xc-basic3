@@ -84,29 +84,39 @@ NES_RESET	SUBROUTINE
 	ldx #$FF
 	txs          ; Set up stack
 	inx          ; now X = 0
-	stx PPUCTRL
-	stx PPUCTRL_SHADOW
-  stx PPUSCROLL
-  stx DRAW_BUFFER
-  stx DRAW_BUFFER + 6
-  stx DRAW_BUFFER + 12
-  stx DRAW_BUFFER + 18
-  stx $4010    ; disable DMC IRQs
-	lda #%00000100
-	stx PPUMASK
-	stx PPUMASK_SHADOW
-  lda #DRAW_BUFFER
-  sta NEXTBUFADDR
-  
+	stx PPUCTRL  ; disable NMI
+	stx PPUMASK  ; disable rendering
+	stx $4010    ; disable DMC IRQs
 
 .vblankwait1:       ; First wait for vblank to make sure PPU is ready
 	bit $2002
 	bpl .vblankwait1
-   
+
+	; The contents of the RAM are undefined at power-on. Clear it, so that
+	; all variables and shadow registers start from zero, and move all
+	; sprites off-screen ($FE) in the OAM buffer in page 2.
+	txa          ; A = 0
+.clear
+	sta $00,x
+	sta $0100,x
+	sta $0300,x
+	sta $0400,x
+	sta $0500,x
+	sta $0600,x
+	sta $0700,x
+	lda #$FE
+	sta $0200,x
+	lda #0
+	inx
+	bne .clear
+
 .vblankwait2:      ; Second wait for vblank, PPU is ready after this
 	bit $2002
 	bpl .vblankwait2
-	
+
+	lda #DRAW_BUFFER
+	sta NEXTBUFADDR
+
 	spreset
 	framereset
 	jsr LIBVARS_INIT

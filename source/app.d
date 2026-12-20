@@ -94,8 +94,18 @@ void main(string[] args)
     
     if (target == "nes")
     {
+        if (startAddress != -1)
+        {
+            stderr.writeln("WARNING: The start address option is ignored for the NES target, "
+                    ~ "the start address depends on the ROM size (--nes-rom).");
+        }
 		basicLoader = false;
 	}
+    else if (nesRomSize != 16 || nesRamSize != 0 || nesCharRomFile != "")
+    {
+        stderr.writeln("WARNING: The --nes-rom, --nes-ram and --nes-charrom options only have an effect "
+                ~ "for the NES target.");
+    }
     
     setStartAddress();
     setEndAddress();
@@ -262,7 +272,7 @@ private void validateOptions(string[] args)
     
     if (zerofillVars && target == "nes")
     {
-		stderr.writeln("Invalid option for NES target: -zerofill-vars, --z");
+		stderr.writeln("The -z (--zerofill-vars) option is not available for the NES target");
         exit(1);
 	}
 	
@@ -274,7 +284,7 @@ private void validateOptions(string[] args)
 	
 	if (!canFind([0, 1, 2, 4, 8], nesRamSize))
 	{
-		stderr.writeln("Invalid value for NES RAM size (must be 1, 2, 4 or 8)");
+		stderr.writeln("Invalid value for NES RAM size (must be 1, 2, 4 or 8, or omit the option for no extra RAM)");
         exit(1);
 	}
 	
@@ -350,13 +360,14 @@ Options:
   --zerofill-vars=  If set to true, the space for variables will be initialized with zeroes.
                     Makes the output larger. Defaults to false.
    -r
-  --nes-rom=        NES cardridge ROM image size, in kilobytes (16 or 32).
+  --nes-rom=        NES cartridge ROM image size, in kilobytes (16 or 32).
    
    -a
-  --nes-ram=        Extra RAM added to NES cardridge image, in kilobytes (1, 2, 4 or 8).
+  --nes-ram=        Extra RAM added to NES cartridge image, in kilobytes (1, 2, 4 or 8).
       
    -c
-  --nes-charrom=    Char ROM file to attach to NES cardridge image.
+  --nes-charrom=    Char ROM file to attach to NES cartridge image (at most 8192 bytes,
+                    padded with zeroes to 8192). If omitted, the cartridge has CHR-RAM.
   
    -h
   --help            Show this help

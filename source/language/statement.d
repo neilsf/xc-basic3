@@ -48,6 +48,16 @@ interface StatementInterface
     protected bool isTargetCompatible();
 }
 
+/** Marks a statement as unsupported on the NES target (compile time error) */
+mixin template NotOnNes()
+{
+    override protected bool isTargetCompatible()
+    {
+        import globals : target;
+        return target != "nes";
+    }
+}
+
 abstract class Statement : StatementInterface
 {
     protected ParseTree node;

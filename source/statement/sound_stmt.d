@@ -45,6 +45,10 @@ class Voice_stmt : Statement
             {
                 compiler.displayError("Voice number must be greater than 0");
             }
+            if (target == "nes" && cVoiceNo > 4)
+            {
+                compiler.displayError("Voice number must be between 1 and 4 on target nes");
+            }
             if (target == "x16")
             {
                 evalExpression(e);
@@ -71,6 +75,10 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdFilterOnOff":
+                if (target == "nes")
+                {
+                    compiler.displayError("VOICE FILTER not available for target nes");
+                }
                 uint realVoiceNo = cVoiceNo % 3;
                 if (realVoiceNo == 0)
                 {
@@ -126,8 +134,12 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdPulse":
+                if (target == "nes" && cVoiceNo > 2)
+                {
+                    compiler.displayError("VOICE PULSE is only available for voices 1 and 2 on target nes");
+                }
                 Expression pulse = new Expression(node.children[0], compiler);
-                immutable string expT = target == "x16" ? Type.UINT8 : Type.UINT16;
+                immutable string expT = (target == "x16" || target == "nes") ? Type.UINT8 : Type.UINT16;
                 pulse.setExpectedType(compiler.getTypes().get(expT));
                 pulse.eval();
                 appendCode(pulse.toString());
@@ -143,6 +155,10 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdWave":
+                if (target == "nes")
+                {
+                    compiler.displayError("VOICE WAVE not available for target nes");
+                }
                 immutable string wave = toUpper(node.matches[1]);
                 appendCode("    voice_wave " ~ voiceNo ~ "," ~ wave ~ "\n");
                 break;
@@ -163,6 +179,10 @@ class Voice_stmt : Statement
 				if (target != "nes")
 				{
 					compiler.displayError(format("SWEEP not supported on %s", target));
+				}
+				if (cVoiceNo > 2)
+				{
+					compiler.displayError("VOICE SWEEP is only available for voices 1 and 2");
 				}
 				immutable string upOrDown = toUpper(node.matches[1]);
 				ulong gotParams = node.children[0].children.length;
@@ -190,6 +210,7 @@ class Voice_stmt : Statement
 
 class Filter_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sound_stmtCtor;
 
     void process()
@@ -248,6 +269,7 @@ class Filter_stmt : Statement
 
 class Volume_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sound_stmtCtor;
 
     void process()

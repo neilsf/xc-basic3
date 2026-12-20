@@ -8,6 +8,7 @@ import pegged.grammar;
 /** Parses and compiles a SCREEN statement */
 class Screen_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

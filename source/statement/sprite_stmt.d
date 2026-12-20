@@ -193,6 +193,7 @@ class Sprite_stmt : Statement
 
 class Sprite_multicolor_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sprite_stmtCtor;
 
     void process()
@@ -215,6 +216,7 @@ class Sprite_multicolor_stmt : Statement
 
 class Sprite_clearhit_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sprite_stmtCtor;
 
     void process()
@@ -225,6 +227,7 @@ class Sprite_clearhit_stmt : Statement
 
 class Sprite_clear_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sprite_stmtCtor;
 
     void process()

@@ -62,7 +62,25 @@ class Option_stmt : Statement
         case "ASCII":
             asciiMode = true;
             break;
-			
+        case "SCROLLDIRECTION":
+            if (target != "nes")
+            {
+                compiler.displayError("OPTION SCROLLDIRECTION is only available for target nes");
+            }
+            switch (optionValueString)
+            {
+            case "horizontal":
+                nesVerticalScroll = false;
+                break;
+            case "vertical":
+                nesVerticalScroll = true;
+                break;
+            default:
+                compiler.displayError(
+                        "OPTION SCROLLDIRECTION expects \"horizontal\" or \"vertical\"");
+                break;
+            }
+            break;
         default:
             compiler.displayError("Unrecognized option: " ~ optionName);
             break;

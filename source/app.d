@@ -199,19 +199,24 @@ void main(string[] args)
     }
     else
     {
-        if (target == "nes" && nesCharRomFile != "")
+        if (target == "nes" && nesChrBanks > 0)
         {
-			try
-			{
-				concatenateFiles(outName, nesCharRomFile, outName ~ "~");	
-			}
-			catch (Exception e)
-			{
-				stderr.writeln("Error appending Char ROM file: ", e.msg);
-			}
-			
-			rename(outName ~ "~", outName);
-		}
+            const string tmpName = outName ~ "~";
+            try
+            {
+                concatenateFiles(outName, nesCharRomFile, tmpName, NES_CHR_BANK_SIZE);
+                rename(tmpName, outName);
+            }
+            catch (Exception e)
+            {
+                stderr.writeln("Error appending Char ROM file: ", e.msg);
+                if (exists(tmpName))
+                {
+                    remove(tmpName);
+                }
+                exit(1);
+            }
+        }
 		if (verbosity == VERBOSITY_INFO)
         {
             displayInformation(tmpSymbolfile);
@@ -272,6 +277,20 @@ private void validateOptions(string[] args)
 	{
 		stderr.writeln("NES Char ROM file not found: " ~ nesCharRomFile);
         exit(1);
+	}
+
+	if (target == "nes" && nesCharRomFile != "")
+	{
+		// Mapper 0 supports a single 8 KB CHR-ROM bank. Smaller files are padded to that size.
+		const ulong chrSize = getSize(nesCharRomFile);
+		if (chrSize > NES_CHR_BANK_SIZE)
+		{
+			stderr.writeln("NES Char ROM file is too large (" ~ to!string(chrSize)
+				~ " bytes, the maximum is " ~ to!string(NES_CHR_BANK_SIZE) ~ ")");
+			exit(1);
+		}
+		// An empty file is the same as having no CHR-ROM at all (CHR-RAM)
+		nesChrBanks = chrSize > 0 ? 1 : 0;
 	}
 }
 
@@ -431,17 +450,20 @@ private void displayInformation(string tmpSymbolfile)
 }
 
 /**
- * Appends `file2` to `file1` and write the output to `output`
+ * Appends `file2` to `file1` and write the output to `output`.
+ * `file2` is padded with zeroes to `padTo` bytes, if it is shorter.
  */
-private void concatenateFiles(string file1, string file2, string output)
+private void concatenateFiles(string file1, string file2, string output, ulong padTo = 0)
 {
     auto outFile = File(output, "wb");
     scope(exit) outFile.close();
 
+    ulong lastFileSize = 0;
     foreach (name; [file1, file2])
     {
         auto inFile = File(name, "rb");
         ubyte[8192] buffer;
+        lastFileSize = 0;
 
         while (true)
         {
@@ -450,6 +472,12 @@ private void concatenateFiles(string file1, string file2, string output)
                 break;
 
             outFile.rawWrite(chunk);
+            lastFileSize += chunk.length;
         }
+    }
+
+    if (lastFileSize < padTo)
+    {
+        outFile.rawWrite(new ubyte[cast(size_t)(padTo - lastFileSize)]);
     }
 }

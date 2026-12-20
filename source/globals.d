@@ -32,6 +32,16 @@ ubyte nesRomSize = 16;
 ubyte nesRamSize = 0;
 /** The char ROM file to add to NES cart image */
 string nesCharRomFile = "";
+/** Number of 8 KB CHR-ROM banks in the NES cart image (0 = CHR-RAM) */
+ubyte nesChrBanks = 0;
+/** Size of a NES CHR-ROM bank in bytes (the only size supported by mapper 0) */
+enum NES_CHR_BANK_SIZE = 8192;
+/**
+ * Whether the NES program scrolls vertically (OPTION SCROLLDIRECTION = "vertical").
+ * Selects horizontal nametable mirroring in the iNES header, otherwise vertical
+ * mirroring is used, which is what horizontal scrolling needs.
+ */
+bool nesVerticalScroll = false;
 
 /**
  * Set implicit start address based on other options

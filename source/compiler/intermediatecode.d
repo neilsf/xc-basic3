@@ -125,14 +125,25 @@ USESFX   EQU ` ~ (useSound ? "1" : "0") ~ `
 	
 	private string getNesHeader()
 	{
-		string ramSize = "0" ~ to!string(countUntil([0, 0, 0, 0, 1, 2, 4, 8], nesRamSize));
-		string romSize = "0" ~ to!string(nesRomSize / 16);
-		
+		// iNES 2.0 header
+		// Byte 4: PRG-ROM size in 16 KB units
+		// Byte 5: CHR-ROM size in 8 KB units (0 = the cart has CHR-RAM instead)
+		// Byte 6: bit 0 = mirroring (1: vertical, for horizontal scrolling;
+		//                            0: horizontal, for vertical scrolling)
+		// Byte 7: bits 2-3 = 2 identify the NES 2.0 format
+		// Byte 10: PRG-RAM size, as a shift count (64 << n bytes)
+		// Byte 11: CHR-RAM size, as a shift count (64 << n bytes)
+		// Byte 15: default expansion device (standard controllers)
+		const int ramShift = cast(int) countUntil([0, 0, 0, 0, 1, 2, 4, 8], nesRamSize);
+		const ubyte flags6 = nesVerticalScroll ? 0x00 : 0x01;
+		// 8 KB of CHR-RAM, if there is no CHR-ROM
+		const ubyte chrRamShift = nesChrBanks == 0 ? 7 : 0;
+
 		return format(`
 	SEG HEADER
 	ORG $%04X
-    HEX 4E 45 53 1A %s 01 01 08 00 00 %s 00 00 00 00 01
-`, startAddress - 16, romSize, ramSize);
+    HEX 4E 45 53 1A %02X %02X %02X 08 00 00 %02X %02X 00 00 00 01
+`, startAddress - 16, nesRomSize / 16, nesChrBanks, flags6, ramShift, chrRamShift);
 	}
 
     private string getBasicStub()

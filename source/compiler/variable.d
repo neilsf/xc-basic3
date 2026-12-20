@@ -172,7 +172,9 @@ class VariableCollection
     this(Compiler compiler)
     {
         this.compiler = compiler;
-        zpLow = zpPtr = (target == "x16" ? 0x35 : 0x3B);
+        // The area for FAST variables begins right after the floating point
+        // workspace. On the NES, that is $1A + 38 bytes (see psregs.asm).
+        zpLow = zpPtr = (target == "x16" ? 0x35 : (target == "nes" ? 0x40 : 0x3B));
         zpHigh = (target == "x16" ? 0x7F : 0x69);
     }
 

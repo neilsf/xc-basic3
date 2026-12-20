@@ -173,34 +173,38 @@ SUB MEMCPYMV (srcAddr AS WORD FAST, targetAddr AS WORD, cntBytes AS WORD) SHARED
 		lda {targetAddr}
 		sta PPUADDR
 		
+		; Copy the low byte of the count, then whole pages
 		ldy #0
+		ldx {cntBytes}
+		beq .pages
 .loop1
 		lda ({srcAddr}),y
 		sta PPUDATA
 		iny
-		cpy {cntBytes}
+		dex
 		bne .loop1
 		
+		; Y = number of bytes copied. Advance the source pointer
 		tya
 		clc
 		adc {srcAddr}
 		sta {srcAddr}
-		lda {srcAddr} + 1
-		adc #0
-		sta {srcAddr} + 1
+		bcc .pages
+		inc {srcAddr} + 1
 		
-		ldx #0
-.loop2o
-		cpx {cntBytes} + 1
+.pages
+		ldx {cntBytes} + 1
 		beq .q
+.loop2o
 		ldy #0
 .loop2i
 		lda ({srcAddr}),y
 		sta PPUDATA
 		iny
 		bne .loop2i
-		inx
-		jmp .loop2o
+		inc {srcAddr} + 1
+		dex
+		bne .loop2o
 .q	
 	END ASM
 END SUB

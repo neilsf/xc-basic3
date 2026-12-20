@@ -145,6 +145,12 @@ SUB LOAD_PALETTE(addr AS WORD) SHARED STATIC
 		lda {addr} + 1
 		sta R0 + 1
 		
+		; Set address increment to 1
+		lda PPUCTRL_SHADOW
+		and #%11111011
+		sta PPUCTRL_SHADOW
+		sta PPUCTRL
+		
 		lda PPUSTATUS
 		lda #$3F
 		sta PPUADDR

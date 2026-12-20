@@ -77,8 +77,9 @@ NES_NMI SUBROUTINE
   sta DRAW_BUFFER + 12
   sta DRAW_BUFFER + 18
   ; Set scroll registers
+  ; Also set the address increment back to 1, which the vertical draws change
   lda PPUCTRL_SHADOW
-  and #%11111100
+  and #%11111000
   ora SCROLL9BITS
   sta PPUCTRL_SHADOW
   sta PPUCTRL

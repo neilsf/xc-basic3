@@ -93,6 +93,7 @@ OAMDMA        EQU $4014
 	IF !FPULL
 	  pla
 	ENDIF
+	cmp #0 ; The flags are not set when the argument is passed in A
 	beq .cont ; Only Sprite 0 hit is supported
 	lda #$00
 	beq .q

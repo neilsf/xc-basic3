@@ -117,11 +117,12 @@ END SUB
 
 SUB GREYSCALE_ENABLE(is_enabled AS BYTE) SHARED STATIC
 	ASM
+		; Greyscale is bit 0 of PPUMASK
 		lda PPUMASK_SHADOW
-		and #%11111101
+		and #%11111110
 		sta PPUMASK_SHADOW
 		lda {is_enabled}
-		asl
+		and #%00000001
 		ora PPUMASK_SHADOW
 		sta PPUMASK_SHADOW
 		sta PPUMASK

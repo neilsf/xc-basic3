@@ -22,9 +22,9 @@ class Textat_stmt : Statement
     void process()
     {
         ParseTree argList = this.node.children[0].children[0];
-        Expression[4] e;
-        Type[4] expectedTypes;
-        for (int i = 0; i < 4; i++)
+        Expression[5] e;
+        Type[5] expectedTypes;
+        for (int i = 0; i < 5; i++)
         {
             expectedTypes[i] = compiler.getTypes().get(Type.UINT8);
         }

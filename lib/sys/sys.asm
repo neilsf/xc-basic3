@@ -189,6 +189,13 @@ NES_RESET	SUBROUTINE
     rts
     ENDIF
 
+	; There is nothing to return to on the NES, so the program just halts
+	; (the NMI handler keeps running)
+	IF TARGET == nes
+.halt
+	jmp .halt
+	ENDIF
+
 	ENDM
 	
 	; DECLARE FUNCTION TI AS LONG () SHARED STATIC INLINE

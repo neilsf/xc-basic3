@@ -19,7 +19,7 @@ APU_TRIANG_TIMER EQU $400A
 APU_TRIANG_LENCT EQU $400B
 V3FREQLO         EQU APU_TRIANG_TIMER
 V3FREQHI         EQU APU_TRIANG_LENCT
-V3ENVLP          EQU APU_NOISE_ENVEL
+V3ENVLP          EQU APU_TRIANG_LINCT
 
 APU_NOISE_ENVEL  EQU $400C
 APU_NOISE_MODE   EQU $400E
@@ -121,8 +121,14 @@ APU_MASTER_CTRL  EQU $4015
   MAC voice_duration ; @pull
 .SRE EQU V{1}FREQHI_SHADOW
     IF {1} == 3 ; Triangle voice
+      ; The triangle needs a linear counter value to be audible. Use
+      ; the maximum unless ENVELOPE has set one
+      ldx APU_TRIANG_LINCT_SHADOW
+      bne .lincset
       ldx #$7F
+      stx APU_TRIANG_LINCT_SHADOW
       stx APU_TRIANG_LINCT
+.lincset
     ENDIF
     IF !FPULL
       lda .SRE
@@ -154,14 +160,20 @@ APU_MASTER_CTRL  EQU $4015
     IF !FPULL
       pla
     ENDIF
-    tay
-    lda .SRE
-    and #%00001111
-    sta .SRE
-    tya
-    ora .SRE
-    sta .SRE
-    sta .REG
+    IF {1} == 3 ; Triangle: linear counter reload value
+      and #%01111111
+      sta .SRE
+      sta .REG
+    ELSE
+      ; Envelope decay rate in the low nibble, keep the duty cycle
+      and #%00001111
+      sta R0
+      lda .SRE
+      and #%11110000
+      ora R0
+      sta .SRE
+      sta .REG
+    ENDIF
   ENDM
 
 	MAC sound_clear

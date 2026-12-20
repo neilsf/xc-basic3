@@ -21,7 +21,7 @@ abstract class Border_bg_stmt : Statement
     
     override protected bool isTargetCompatible()
     {
-		return !canFind(["pet", "x16", "nes"], getTargetFamily(target));
+		return getTargetFamily(target) != "nes";
 	}
 
     /** Compile */

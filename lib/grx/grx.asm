@@ -327,7 +327,17 @@ CHARSETSEL SET 0
       sta $9005
     ENDIF
 
+    ; Targets without charset selection: just drop the argument
+    IF TARGET & pet
+      IF !FPULL
+        pla
+      ENDIF
+    ENDIF
+
     IF TARGET == mega65
+      IF !FPULL
+        pla
+      ENDIF
       ldx #<VIC4_CHARPTR
       stx R0
       ldx #>VIC4_CHARPTR

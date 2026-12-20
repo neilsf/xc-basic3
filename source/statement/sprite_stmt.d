@@ -119,7 +119,7 @@ class Sprite_stmt : Statement
                 break;
 
             case "XCBASIC.SprSubCmdHiresMulti":
-				if (target != "c64" || target != "c128" || target != "m65")
+				if (target == "nes")
 				{
 					compiler.displayError("SPRITE HIRES/MULTI not available for target " ~ target);
 				}
@@ -128,10 +128,6 @@ class Sprite_stmt : Statement
                 break;
 
             case "XCBASIC.SprSubCmdOnUnderBg":
-				if (target != "c64" || target != "c128" || target != "m65" || target != "nes")
-				{
-					compiler.displayError("SPRITE ON/UNDER BACKGROUND not available for target " ~ target);
-				}
                 immutable string mnemonic = toLower(node.matches[0]) == "on" ? "on" : "under";
                 appendCode("    sprite_" ~ mnemonic ~ "_bg " ~ sprNoStr ~ "\n");
                 break;
@@ -167,7 +163,7 @@ class Sprite_stmt : Statement
                 break;
 
             case "XCBASIC.SprSubCmdXYFlip":
-                if (target != "x16" || target != "nes")
+                if (target != "x16" && target != "nes")
 				{
 					compiler.displayError("SPRITE XYFLIP not available for target " ~ target);
 				}

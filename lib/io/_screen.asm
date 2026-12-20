@@ -326,7 +326,7 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
     ENDIF
     
     ; All other targets
-    IF TARGET != nes && target != x16  
+    IF TARGET != nes && TARGET != x16
       import I_CALC_SCRROWPTR
       jsr CALC_SCRROWPTR
       pla

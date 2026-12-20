@@ -221,14 +221,25 @@ SUB VMEMSET (vAddr AS WORD, cntBytes AS WORD, value AS BYTE) SHARED STATIC
 		
 		ldx {cntbytes}
 		ldy {cntbytes} + 1
-.loop
+		; Write the low byte of the count, then whole pages
+		cpx #0
+		beq .pages
+.loop1
 		sta PPUDATA
 		dex
-		cpx #$ff
-		bne .loop
+		bne .loop1
+.pages
+		cpy #0
+		beq .q
+.loop2o
+		ldx #0 ; 256 bytes
+.loop2i
+		sta PPUDATA
+		dex
+		bne .loop2i
 		dey
-		cpy #$ff
-		bne .loop
+		bne .loop2o
+.q
 	END ASM
 END SUB
 

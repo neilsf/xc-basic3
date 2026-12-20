@@ -1,8 +1,8 @@
 NES_NMI SUBROUTINE
 	pha
-  tax
+  txa
   pha
-  tay
+  tya
   pha
   php
   ; Transfer sprite attributes to OAM Memory

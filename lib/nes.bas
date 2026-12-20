@@ -235,8 +235,10 @@ SUB DRAW_ROW (nametblNo AS BYTE, x AS BYTE, y AS BYTE, srcAddr AS WORD, cntBytes
 	ASM
 		ldx NEXTBUFADDR
 		beq .q
-		lda #1
-		sta $00,x
+		; The type byte makes the entry valid for the NMI handler, so it is
+		; written last. Otherwise an NMI in the middle of this routine would draw
+		; an incomplete entry.
+		stx R4
 		lda {nametblNo}
 		sta R3
 		ldy {x}
@@ -261,6 +263,9 @@ SUB DRAW_ROW (nametblNo AS BYTE, x AS BYTE, y AS BYTE, srcAddr AS WORD, cntBytes
 		sta $00,x
 		inx
 		stx NEXTBUFADDR
+		ldx R4
+		lda #1
+		sta $00,x
 .q		
 	END ASM
 END SUB
@@ -269,8 +274,10 @@ SUB DRAW_COL (nametblNo AS BYTE, x AS BYTE, y AS BYTE, srcAddr AS WORD, cntBytes
 	ASM
 		ldx NEXTBUFADDR
 		beq .q
-		lda #$FF
-		sta $00,x
+		; The type byte makes the entry valid for the NMI handler, so it is
+		; written last. Otherwise an NMI in the middle of this routine would draw
+		; an incomplete entry.
+		stx R4
 		lda {nametblNo}
 		sta R3
 		ldy {x}
@@ -295,6 +302,9 @@ SUB DRAW_COL (nametblNo AS BYTE, x AS BYTE, y AS BYTE, srcAddr AS WORD, cntBytes
 		sta $00,x
 		inx
 		stx NEXTBUFADDR
+		ldx R4
+		lda #$FF
+		sta $00,x
 .q		
 	END ASM
 END SUB

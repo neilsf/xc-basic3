@@ -32,6 +32,8 @@ ubyte nesRomSize = 16;
 ubyte nesRamSize = 0;
 /** The char ROM file to add to NES cart image */
 string nesCharRomFile = "";
+/** The first address after the variable area of the NES (the string stack begins here) */
+enum NES_VARS_LIMIT = 0x0700;
 /** Number of 8 KB CHR-ROM banks in the NES cart image (0 = CHR-RAM) */
 ubyte nesChrBanks = 0;
 /** Size of a NES CHR-ROM bank in bytes (the only size supported by mapper 0) */

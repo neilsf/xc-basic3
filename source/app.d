@@ -194,6 +194,11 @@ void main(string[] args)
                 "** ERROR ** There has been an error while trying to execute DASM, please see the message below.");
         stderr.writeln("Tried to execute: " ~ dasmArgs.join(" "));
         stderr.writeln(dasmCmd.output);
+        if (target == "nes" && dasmCmd.output.canFind("Origin Reverse-indexed"))
+        {
+            stderr.writeln("The program, the library and the data don't fit in the NES PRG-ROM. "
+                    ~ "Reduce the size of the program or use the --nes-rom=32 option.");
+        }
         stderr.writeln("Please submit this bug to https://github.com/neilsf/xc-basic3/issues");
         exit(1);
     }
@@ -440,6 +445,13 @@ private void displayInformation(string tmpSymbolfile)
             str_workarea - 255) ~ " | $" ~ asHex(str_workarea) ~ " | ");
     stdout.writeln(separator);
     stdout.writeln("(*) Uninitialized segment.");
+
+    if (target == "nes" && symbols["vars_end"] > NES_VARS_LIMIT)
+    {
+        stdout.writeln("WARNING: The program has been successfully compiled, but its variables end at $"
+                ~ asHex(symbols["vars_end"] - 1) ~ ". They overlap the function and string stacks. "
+                ~ "NES variables must fit between $0300 and $" ~ asHex(NES_VARS_LIMIT - 1) ~ ".");
+    }
 
     if (symbols["vars_end"] >= topAddress)
     {

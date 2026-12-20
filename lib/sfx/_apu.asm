@@ -54,38 +54,28 @@ APU_MASTER_CTRL  EQU $4015
 .LO  EQU V{1}FREQLO
 .HI  EQU V{1}FREQHI
 .HIS EQU V{1}FREQHI_SHADOW
-    IF {1} == 4 ; Noise channel
-      IF !FPULL
-        pla
-      ENDIF
-      sta .LO
-      IF !FPULL
-        pla ; discard HB
-      ENDIF
+    IF !FPULL
+      pla ; HB
+      tay
+      pla ; LB
+    ENDIF
+    ; A = LB, Y = HB. Write the low register first, because the write to
+    ; the high register (re)starts the note
+    sta .LO
+    IF {1} == 4 ; Noise channel: LB holds the mode and the period
       lda .HIS
       sta .HI
     ELSE
-      IF !FPULL
-        lda .HIS
-        and #%11111000
-        sta .HIS
-        pla
-        ora .HIS
-        sta .HIS
-        sta .HI
-        pla
-        sta .LO
-      ELSE	
-        sta .LO
-        lda .HIS
-        and #%11111000
-        sta .HIS
-        tya
-        ora .HIS
-        sta .HIS
-        sta .HI
-      ENDIF
-    ENDIF	
+      ; The timer is 11 bits wide, the 3 low bits of the high register
+      tya
+      and #%00000111
+      sta R0
+      lda .HIS
+      and #%11111000
+      ora R0
+      sta .HIS
+      sta .HI
+    ENDIF
 	ENDM
   
   MAC voice_pulse ; @pull

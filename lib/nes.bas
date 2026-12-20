@@ -4,6 +4,7 @@ SUB VBLANK_NMI_ENABLE(is_enabled AS BYTE) SHARED STATIC
 		and #%01111111
 		sta PPUCTRL_SHADOW
 		lda {is_enabled}
+		and #%00000001
 		REPEAT 7
 			asl
 		REPEND
@@ -19,6 +20,7 @@ SUB SPRITES_ENABLE(is_enabled AS BYTE) SHARED STATIC
 		and #%11101111
 		sta PPUMASK_SHADOW
 		lda {is_enabled}
+		and #%00000001
 		REPEAT 4
 		asl
 		REPEND
@@ -34,6 +36,7 @@ SUB SPRITES_SET_PATTERNTBL(tbl_no AS BYTE) SHARED STATIC
 		and #%11110111
 		sta PPUCTRL_SHADOW
 		lda {tbl_no}
+		and #%00000001
 		REPEAT 3
 			asl
 		REPEND
@@ -49,6 +52,7 @@ SUB SPRITES_SET_DBLHEIGHT(is_enabled AS BYTE) SHARED STATIC
 		and #%11011111
 		sta PPUCTRL_SHADOW
 		lda {is_enabled}
+		and #%00000001
 		REPEAT 5
 			asl
 		REPEND
@@ -64,6 +68,7 @@ SUB BG_ENABLE(is_enabled AS BYTE) SHARED STATIC
 		and #%11110111
 		sta PPUMASK_SHADOW
 		lda {is_enabled}
+		and #%00000001
 		REPEAT 3
 		asl
 		REPEND
@@ -79,6 +84,7 @@ SUB BG_SET_PATTERNTBL(tbl_no AS BYTE) SHARED STATIC
 		and #%11101111
 		sta PPUCTRL_SHADOW
 		lda {tbl_no}
+		and #%00000001
 		REPEAT 4
 			asl
 		REPEND
@@ -94,18 +100,21 @@ SUB COLOR_FILTER(r AS BYTE, g AS BYTE, b AS BYTE) SHARED STATIC
 		and #%00011111
 		sta PPUMASK_SHADOW
 		lda {r}
+		and #%00000001
 		REPEAT 5
 		asl
 		REPEND
 		ora PPUMASK_SHADOW
 		sta PPUMASK_SHADOW
 		lda {g}
+		and #%00000001
 		REPEAT 6
 		asl
 		REPEND
 		ora PPUMASK_SHADOW
 		sta PPUMASK_SHADOW
 		lda {b}
+		and #%00000001
 		REPEAT 7
 		asl
 		REPEND

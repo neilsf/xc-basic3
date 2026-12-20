@@ -9,8 +9,7 @@ V2FREQH EQU $FF12
 WAVEPULSE EQU %00100000
 WAVENOISE EQU %01000000
 
-; Voice 2 wave setting
-V2WAVE DC.B WAVEPULSE
+; (V2WAVE, the voice 2 wave setting, is in RAM, see libvars.asm)
 
 	MAC loadvoice
 	ENDM

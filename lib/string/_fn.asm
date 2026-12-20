@@ -209,21 +209,22 @@ STR_MID SUBROUTINE
 STR_LCASE SUBROUTINE
 	ldx SP
 	inx
-	stx .selfmod1 + 1
-	stx .selfmod2 + 1
+	; The program may run from ROM, so the operands of LDA/STA
+	; can't be patched. Index through a ZP pointer instead.
+	stx R0
+	lda #>STRING_WORKAREA
+	sta R0 + 1
 	lda STRING_WORKAREA,x
 	beq .exit
 	tay
 .loop
-.selfmod1
-	lda STRING_WORKAREA,y ; <- address self-modified
+	lda (R0),y
 	cmp #$C1
 	bcc .next
 	cmp #$DB	
 	bcs .next	
 	and #%01111111
-.selfmod2
-	sta STRING_WORKAREA,y ; <- address self-modified
+	sta (R0),y
 .next
 	dey
 	bne .loop
@@ -241,21 +242,22 @@ STR_LCASE SUBROUTINE
 STR_UCASE SUBROUTINE
 	ldx SP
 	inx
-	stx .selfmod1 + 1
-	stx .selfmod2 + 1
+	; The program may run from ROM, so the operands of LDA/STA
+	; can't be patched. Index through a ZP pointer instead.
+	stx R0
+	lda #>STRING_WORKAREA
+	sta R0 + 1
 	lda STRING_WORKAREA,x
 	beq .exit
 	tay
 .loop
-.selfmod1
-	lda STRING_WORKAREA,y ; <- address self-modified
+	lda (R0),y
 	cmp #$41
 	bcc .next
 	cmp #$5B	
 	bcs .next	
 	ora #%10000000
-.selfmod2
-	sta STRING_WORKAREA,y ; <- address self-modified
+	sta (R0),y
 .next
 	dey
 	bne .loop

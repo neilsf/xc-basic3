@@ -15,9 +15,8 @@ CIA1_CRB        EQU $DC0F
 	; bit 2 - sprite-sprte interrupts enabled
 	; bit 3 - custom timer interrupts enabled
 	; bit 4 - system interrupts enabled
-IRQFLAGS HEX 10
-    ; The system IRQ vector is backed up here
-DEFAULT_IRQVEC DS.B 2
+	; (IRQFLAGS, DEFAULT_IRQVEC and the handler addresses
+	; are in RAM, see libvars.asm)
 
 IRQ_RASTER EQU 1
 IRQ_BACKGROUND EQU 2
@@ -92,9 +91,9 @@ irqexit EQU $EA81
 	
 	MAC onirqgosub
 	lda #<{2}
-	sta {1}_V + 1
+	sta {1}_VEC
 	lda #>{2}
-	sta {1}_V + 2
+	sta {1}_VEC + 1
 	IF {1} == IRQ_RASTER
 	pla ; raster line high byte
 	beq .clear
@@ -152,8 +151,7 @@ XCBIRQ	SUBROUTINE
 	bit VICII_IRQSTATUS
 	beq .1
 	phsr
-IRQ_RASTER_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_RASTER_V
 	plsr
 	lda VICII_IRQSTATUS ; ACK
 	ora #%00000001
@@ -166,8 +164,7 @@ IRQ_RASTER_V
 	bit VICII_IRQSTATUS
 	beq .2
 	phsr
-IRQ_BACKGROUND_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_BACKGROUND_V
 	plsr
 	lda VICII_IRQSTATUS ; ACK
 	ora #%00000010
@@ -180,8 +177,7 @@ IRQ_BACKGROUND_V
 	bit VICII_IRQSTATUS
 	beq .3
 	phsr
-IRQ_SPRITE_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_SPRITE_V
 	plsr
 	lda VICII_IRQSTATUS ; ACK
 	ora #%00000100
@@ -196,8 +192,7 @@ IRQ_SPRITE_V
     and IRQFLAGS
 	beq .4
 	phsr
-IRQ_TIMER_V	
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_TIMER_V
 	plsr
     jmp irqexit
 .4
@@ -208,4 +203,15 @@ IRQ_TIMER_V
 	jmp (DEFAULT_IRQVEC)
 .q
 	jmp $EA7E ; TODO: MEGA65 - ack and quit
+
+	; The IRQ handler's address is stored in RAM, and this is
+	; the ROM-safe way to call it
+IRQ_RASTER_V
+	jmp (IRQ_RASTER_VEC)
+IRQ_BACKGROUND_V
+	jmp (IRQ_BACKGROUND_VEC)
+IRQ_SPRITE_V
+	jmp (IRQ_SPRITE_VEC)
+IRQ_TIMER_V
+	jmp (IRQ_TIMER_VEC)
 	ENDIF

@@ -180,6 +180,9 @@ next_line:
 			getSegment(DATA_SEGMENT) ~
 			(target == "nes" ? getNesVectorSegment() : "") ~
 			getSegment(VAR_SEGMENT) ~
+			// Variables of the runtime library. The compiled program may run
+			// from ROM, so these can't be defined in the library code
+			"    INCLUDE \"core/libvars.asm\"\n" ~
 			"vars_end:\n";
     }
 }

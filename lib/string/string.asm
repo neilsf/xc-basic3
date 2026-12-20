@@ -1,18 +1,5 @@
 STRING_WORKAREA EQU STACKFRAME_TOP
 	
-	IF TARGET & pet
-STRING_BUFFER1  EQU $033A
-STRING_BUFFER2  EQU $039A	
-	ELSE
-	  IF TARGET == x16
-STRING_BUFFER1  EQU $0400
-STRING_BUFFER2  EQU $0460
-	  ELSE
-STRING_BUFFER1  EQU $033C
-STRING_BUFFER2  EQU $039C
-	  ENDIF
-	ENDIF
-
 	INCLUDE "string/_fn.asm"
 	
 	; Reset stack pointer
@@ -321,61 +308,87 @@ STRSCRATCH SUBROUTINE
 	ENDM
 	
 	IFCONST I_STR_CONCAT_IMPORTED
+	; The strings are on the string stack, string 2 on top:
+	;
+	;   [len2][chars2][len1][chars1]
+	;
+	; The result must look like this, in the very same place:
+	;
+	;   [len1+len2][chars1][chars2]
+	;
+	; That is swapping the [chars2] and [len1][chars1] blocks,
+	; which is done in place by reversing the whole thing,
+	; then reversing the two blocks separately.
+	; Then the length byte is overwritten and SP is adjusted.
 STR_CONCAT	SUBROUTINE
-	; Pull string2
-	plstringvar STRING_BUFFER2, 96
-	; Pull string1
-	plstringvar STRING_BUFFER1, 96
-	; Push string2
-	pstringvar STRING_BUFFER2
-	; Adjust pointer and push string2
-	inc SP
-	pstringvar STRING_BUFFER1
-	; Calculate and write total length
-	lda STRING_BUFFER1
+.LO EQU R2	; Index of the first byte of the region
+.N1 EQU R3	; Length of string 1
+.N2 EQU R4	; Length of string 2
+	ldx SP
+	inx			; X = index of length of string 2
+	lda STRING_WORKAREA,x
+	sta .N2
+	txa
+	sec
+	adc .N2		; A = index of length of string 1
+	tay
+	lda STRING_WORKAREA,y
+	sta .N1
+	inx
+	stx .LO
+	tya
 	clc
-	adc STRING_BUFFER2
-	ldx SP
-	inx
+	adc .N1
+	tay			; Y = index of the last byte of the region
+	; Reverse the whole region
+	jsr STR_REVERSE
+	; Reverse the first N1 + 1 bytes, which is [chars1][len1] reversed now
+	lda .LO
+	clc
+	adc .N1
+	tay
+	ldx .LO
+	jsr STR_REVERSE
+	; Reverse [chars2]. Nothing to do if it is shorter than 2 characters,
+	; and X = LO + N1 + 1 would overflow if N2 = 0 and the region
+	; ends at the very bottom of the stack.
+	lda .N2
+	cmp #2
+	bcc .done
+	lda .LO
+	clc
+	adc .N1
+	tax			; X = LO + N1
+	adc .N2
+	tay			; Y = LO + N1 + N2, the last byte of the region
+	inx			; X = LO + N1 + 1
+	jsr STR_REVERSE
+.done
+	; Write total length and adjust pointer
+	ldx .LO
+	lda .N1
+	clc
+	adc .N2
 	sta STRING_WORKAREA,x
+	dex
+	stx SP
 	rts
-	ENDIF
 	
-	; Returns pointer (XY) and length (A) to null-terminated
-	; string converted from Pascal string on stack
-	MAC strtonullterm
-	import I_STR_TONULLTERM
-	jsr STR_TONULLTERM
-	lda R1
-	ldx #<STRING_BUFFER1
-	ldy #>STRING_BUFFER1
-	ENDM
-	
-	; Converts Pascal string on stack to
-	; null-terminated string at STRING_BUFFER1
-	; saves string length in R1
-	IFCONST I_STR_TONULLTERM_IMPORTED
-STR_TONULLTERM SUBROUTINE
-	ldx SP
-	inx
+	; Reverses STRING_WORKAREA from index X to index Y (inclusive)
+STR_REVERSE SUBROUTINE
+.loop
+	sty R0
+	cpx R0
+	bcs .q
 	lda STRING_WORKAREA,x
 	sta R1
-	tay
-	lda #0
-	sta STRING_BUFFER1,y
-	; X = X + Y + 1
-	sty R0
-	txa
-	clc
-	adc R0
-	tax
+	lda STRING_WORKAREA,y
+	sta STRING_WORKAREA,x
+	lda R1
+	sta STRING_WORKAREA,y
 	inx
-	stx SP ; point to next string
-.loop
-	lda STRING_WORKAREA,x
-	sta [STRING_BUFFER1 - 1],y
-	dex
 	dey
 	bne .loop
+.q
 	rts
 	ENDIF

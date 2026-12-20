@@ -46,3 +46,5 @@
     INCLUDE "grx/sprite.asm"
     ; Optimizer
 	INCLUDE "opt/opt.asm"
+	; Initialization of library variables
+	INCLUDE "core/libvars_init.asm"

@@ -33,6 +33,9 @@ KERNAL_RDTIM EQU $FFDE
 	MAC xbegin
 	
 	IF TARGET != nes
+		; Initialize library variables. The program may run from ROM,
+		; so these can't be preinitialized inline in the code.
+		jsr LIBVARS_INIT
 		spreset
 		framereset
 	ENDIF
@@ -106,6 +109,7 @@ NES_RESET	SUBROUTINE
 	
 	spreset
 	framereset
+	jsr LIBVARS_INIT
 	ENDIF
 
 	; Init FP workspace
@@ -217,15 +221,21 @@ NES_RESET	SUBROUTINE
 	; SYS Command
 	; Use SYS 1 for fast call, SYS 0 for regular call
 	MAC sys ; @pull
+	; The program may run from ROM, so the operand of the JSR
+	; can't be patched. Call through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .jsr + 2
+	sta R0 + 1
 	pla
-	sta .jsr + 1
+	sta R0
 	ELSE
-	sta .jsr + 1
-	sty .jsr + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
+	jmp .go
+.jsr
+	jmp (R0)
+.go
 	IF {1} == 0
 	lda SPREG
 	pha
@@ -234,8 +244,7 @@ NES_RESET	SUBROUTINE
 	ldy SYREG
 	plp
 	ENDIF
-.jsr	
-	jsr $FFFF
+	jsr .jsr
 	IF {1} == 0
 	php
 	sta SAREG
@@ -272,21 +281,24 @@ NES_RESET	SUBROUTINE
 	MAC wait ; @pull
 .MASK EQU R2
 .TRIG EQU R3
+	; The program may run from ROM, so the operand of the LDA
+	; can't be patched. Read through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .loop + 2
+	sta R0 + 1
 	pla
-	sta .loop + 1
+	sta R0
 	ELSE
-	sta .loop + 1
-	sty .loop + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
 	pla
 	sta .MASK
 	pla
 	sta .TRIG
+	ldy #0
 .loop
-	lda.w $0000
+	lda (R0),y
 	eor .TRIG
 	and .MASK
 	beq .loop

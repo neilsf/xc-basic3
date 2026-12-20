@@ -67,6 +67,7 @@
 	
 	IFCONST I_FMOD_IMPORTED
 I_FMOD SUBROUTINE
+.tmp EQU FMOD_TMP ; Defined in libvars.asm, since it must be in RAM
 	ldx #<.tmp
 	ldy #>.tmp
 	import I_FPLIB
@@ -79,5 +80,4 @@ I_FMOD SUBROUTINE
 	lda #<.tmp
 	ldy #>.tmp
 	jmp FMULT
-.tmp HEX 00 00 00 00
 	ENDIF

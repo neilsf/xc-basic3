@@ -2,16 +2,19 @@
 	
 	; DECLARE FUNCTION PEEK AS BYTE (address AS WORD) SHARED STATIC INLINE
 	MAC F_peek_word ; @push @pull
+	; The program may run from ROM, so the operand of the LDA
+	; can't be patched. Read through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .l + 2
+	sta R0 + 1
 	pla
-	sta .l + 1
+	sta R0
 	ELSE
-	sta .l + 1
-	sty .l + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
-.l  lda $FFFF
+	ldy #0
+	lda (R0),y
 	IF !FPUSH
 	pha
 	ENDIF

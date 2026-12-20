@@ -258,6 +258,7 @@ CHARSETSEL SET 0
       IF !FPULL
         pla
       ENDIF
+      and #%00000001
       REPEAT 4
         asl
       REPEND

@@ -108,7 +108,6 @@ APU_MASTER_CTRL  EQU $4015
       and #%00111111
       sta .SRE
       tya
-      pla
       REPEAT 6
         asl
       REPEND

@@ -175,17 +175,20 @@ MEMSHIFT SUBROUTINE
 	ENDM
 	
 	MAC poke ; @pull
+	; The program may run from ROM, so the operand of the STA
+	; can't be patched. Write through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .l + 2
+	sta R0 + 1
 	pla
-	sta .l + 1
+	sta R0
 	ELSE
-	sta .l + 1
-	sty .l + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
+	ldy #0
 	pla
-.l  sta $ffff
+	sta (R0),y
 	ENDM
 	
 	; usage: poke {const address}

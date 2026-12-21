@@ -8,6 +8,7 @@ import language.statement, language.expression;
 /** Compiles a CLOSE statement */
 class Close_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

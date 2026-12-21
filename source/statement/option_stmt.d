@@ -44,12 +44,20 @@ class Option_stmt : Statement
                     "OPTION TARGET is no longer supported. Use the --target command line option instead.");
             break;
         case "NOBASICLOADER":
+            if (target == "nes")
+            {
+                compiler.displayWarning("OPTION NOBASICLOADER has no effect for the NES target");
+            }
             basicLoader = false;
             break;
         case "STARTADDRESS":
             if (numVal is null || !numVal.type.isIntegral())
             {
                 compiler.displayError("OPTION STARTADDRESS expects an integer number");
+            }
+            if (target == "nes")
+            {
+                compiler.displayWarning("OPTION STARTADDRESS is ignored for the NES target");
             }
             startAddress = numVal.intVal;
             break;
@@ -61,6 +69,25 @@ class Option_stmt : Statement
             break;
         case "ASCII":
             asciiMode = true;
+            break;
+        case "SCROLLDIRECTION":
+            if (target != "nes")
+            {
+                compiler.displayError("OPTION SCROLLDIRECTION is only available for target nes");
+            }
+            switch (optionValueString)
+            {
+            case "horizontal":
+                nesVerticalScroll = false;
+                break;
+            case "vertical":
+                nesVerticalScroll = true;
+                break;
+            default:
+                compiler.displayError(
+                        "OPTION SCROLLDIRECTION expects \"horizontal\" or \"vertical\"");
+                break;
+            }
             break;
         default:
             compiler.displayError("Unrecognized option: " ~ optionName);

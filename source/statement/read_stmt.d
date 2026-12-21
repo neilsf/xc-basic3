@@ -9,6 +9,7 @@ import language.statement, language.expression;
 
 class Read_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

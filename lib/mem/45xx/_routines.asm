@@ -2,37 +2,27 @@
     IF !FPULL
       pla
       and #%00001111
-      sta .dst + 2
+      sta M65_SET_DST + 2
       pla
-      sta .dst + 1
+      sta M65_SET_DST + 1
       pla
-      sta .dst
+      sta M65_SET_DST
     ELSE
-      sta .dst
-      sty .dst + 1
+      sta M65_SET_DST
+      sty M65_SET_DST + 1
       txa
       and #%00001111
-      sta .dst + 2
+      sta M65_SET_DST + 2
     ENDIF
     pla
-    sta .count + 1
+    sta M65_SET_COUNT + 1
     pla
-    sta .count
+    sta M65_SET_COUNT
     pla
-    sta .value
-    sta $D707
-    DC.B $00   ; end of job options
-    DC.B $03   ; fill
-.count
-    DC.W 2000  ; count
-.value 
-    DC.W $0000 ; value
-    DC.B $00   ; src bank
-.dst
-    DC.W $0800 ; dst
-    DC.B $00   ; dst bank
-    DC.B $00   ; cmd hi
-    DC.W $0000 ; modulo / ignored
+    sta M65_SET_VALUE
+    ; The DMA job list is in RAM, since the program may run from ROM
+    import I_M65_DMA_SET
+    jsr M65_DMA_SET
 	ENDM
 
 	MAC memcpy ; @pull
@@ -40,46 +30,34 @@
     IF !FPULL
       pla
       and #%00001111
-      sta .src + 2
+      sta M65_CPY_SRC + 2
       pla
-      sta .src + 1
+      sta M65_CPY_SRC + 1
       pla
-      sta .src
+      sta M65_CPY_SRC
     ELSE
-      sta .src
-      sty .src + 1
+      sta M65_CPY_SRC
+      sty M65_CPY_SRC + 1
       txa
       and #%00001111
-      sta .src + 2
+      sta M65_CPY_SRC + 2
     ENDIF
     ; Dest address
     pla
     and #%00001111
-    sta .dst + 2
+    sta M65_CPY_DST + 2
     pla
-    sta .dst + 1
+    sta M65_CPY_DST + 1
     pla
-    sta .dst
+    sta M65_CPY_DST
     ; Length
     pla
-    sta .count + 1
+    sta M65_CPY_COUNT + 1
     pla
-    sta .count
-    sta $D707  ; Go!
-    
-    DC.B $0B   ; F018B type job
-    DC.B $00   ; end of job options
-    DC.B $00   ; copy
-.count
-    DC.W $0000 ; count
-.src 
-    DC.W $0000 ; value
-    DC.B $00   ; src bank
-.dst
-    DC.W $0000 ; dst
-    DC.B $00   ; dst bank
-    DC.B $00   ; cmd hi
-    DC.W $0000 ; modulo / ignored    
+    sta M65_CPY_COUNT
+    ; The DMA job list is in RAM, since the program may run from ROM
+    import I_M65_DMA_CPY
+    jsr M65_DMA_CPY
 	ENDM
     
     MAC memshift ; @pull
@@ -87,32 +65,32 @@
     IF !FPULL
       pla
       and #%00001111
-      sta .src + 2
+      sta M65_SHF_SRC + 2
       pla
-      sta .src + 1
+      sta M65_SHF_SRC + 1
       pla
-      sta .src
+      sta M65_SHF_SRC
     ELSE
-      sta .src
-      sty .src + 1
+      sta M65_SHF_SRC
+      sty M65_SHF_SRC + 1
       txa
       and #%00001111
-      sta .src + 2
+      sta M65_SHF_SRC + 2
     ENDIF
     ; Dest address
     pla
     and #%00001111
-    sta .dst + 2
+    sta M65_SHF_DST + 2
     pla
-    sta .dst + 1
+    sta M65_SHF_DST + 1
     pla
-    sta .dst
+    sta M65_SHF_DST
     ; Length
     pla
-    sta .count + 1
+    sta M65_SHF_COUNT + 1
     sta R1
     pla
-    sta .count
+    sta M65_SHF_COUNT
     sta R0
     dec R0
     bpl .1
@@ -121,48 +99,39 @@
     ; Add length - 1 to source
     lda R0
     clc
-    adc .src
-    sta .src
+    adc M65_SHF_SRC
+    sta M65_SHF_SRC
     lda R1
-    adc .src + 1
-    sta .src + 1
+    adc M65_SHF_SRC + 1
+    sta M65_SHF_SRC + 1
     ; Add length - 1 to dst
     lda R0
     clc
-    adc .dst
-    sta .dst
+    adc M65_SHF_DST
+    sta M65_SHF_DST
     lda R1
-    adc .dst + 1
-    sta .dst + 1
-    sta $D707  ; Go!
-    
-    DC.B $0B   ; F018B type job
-    DC.B $00   ; end of job options
-    DC.B %00110000   ; copy + downwards
-.count
-    DC.W $0000 ; count
-.src 
-    DC.W $0000 ; value
-    DC.B $00   ; src bank
-.dst
-    DC.W $0000 ; dst
-    DC.B $00   ; dst bank
-    DC.B $00   ; cmd hi
-    DC.W $0000 ; modulo / ignored    
+    adc M65_SHF_DST + 1
+    sta M65_SHF_DST + 1
+    ; The DMA job list is in RAM, since the program may run from ROM
+    import I_M65_DMA_SHF
+    jsr M65_DMA_SHF
 	ENDM
 	
 	MAC poke ; @pull
+	; The program may run from ROM, so the operand of the STA
+	; can't be patched. Write through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .l + 2
+	sta R0 + 1
 	pla
-	sta .l + 1
+	sta R0
 	ELSE
-	sta .l + 1
-	sty .l + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
+	ldy #0
 	pla
-.l  sta $ffff
+	sta (R0),y
 	ENDM
     
 	; usage: poke {const address}

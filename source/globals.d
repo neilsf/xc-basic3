@@ -26,6 +26,24 @@ bool useSound = false;
 bool zerofillVars = false;
 /** Whether to use ASCII mode instead of PETSCII */
 bool asciiMode = false;
+/** The ROM size for NES in kilobytes (16 or 32) */
+ubyte nesRomSize = 16;
+/** The RAM size for NES in kilobytes (1, 2, 4, 8) */
+ubyte nesRamSize = 0;
+/** The char ROM file to add to NES cart image */
+string nesCharRomFile = "";
+/** The first address after the variable area of the NES (the string stack begins here) */
+enum NES_VARS_LIMIT = 0x0700;
+/** Number of 8 KB CHR-ROM banks in the NES cart image (0 = CHR-RAM) */
+ubyte nesChrBanks = 0;
+/** Size of a NES CHR-ROM bank in bytes (the only size supported by mapper 0) */
+enum NES_CHR_BANK_SIZE = 8192;
+/**
+ * Whether the NES program scrolls vertically (OPTION SCROLLDIRECTION = "vertical").
+ * Selects horizontal nametable mirroring in the iNES header, otherwise vertical
+ * mirroring is used, which is what horizontal scrolling needs.
+ */
+bool nesVerticalScroll = false;
 
 /**
  * Set implicit start address based on other options
@@ -36,10 +54,6 @@ public void setStartAddress()
     {
         switch (target)
         {
-        case "vic20_3k":
-            startAddress = 0x0401;
-            break;
-
         case "c64":
         case "x16":
             startAddress = 0x0801;
@@ -62,6 +76,7 @@ public void setStartAddress()
         case "pet4016":
         case "pet4032":
         case "pet8032":
+        case "vic20_3k":
             startAddress = 0x0401;
             break;
 
@@ -76,6 +91,10 @@ public void setStartAddress()
             startAddress = 0x1201;
             break;
         }
+    }
+    else if (target == "nes")
+    {
+	startAddress = nesRomSize == 32 ? 0x8000 : 0xC000;
     }
     else if (startAddress == -1)
     {
@@ -139,6 +158,10 @@ public void setEndAddress()
         case "x16":
             topAddress = 0x9EFF;
             break;
+            
+        case "nes":
+			topAddress = 0xFFF9;
+			break;
 
         default:
             topAddress = 0x10000;
@@ -149,5 +172,28 @@ public void setEndAddress()
     {
         stderr.writeln("Invalid max address: " ~ to!string(topAddress));
         exit(1);
+    }
+}
+
+/**
+ * Returns the family of computers the target belongs to
+ */
+public string getTargetFamily(string target)
+{
+    if (target[0 .. 3] == "pet")
+    {
+        return "pet";
+    }
+    else if (target[0 .. 3] == "vic")
+    {
+        return "vic20";
+    }
+    else if (target == "c16" || target == "cplus4")
+    {
+        return "c264";
+    }
+    else
+    {
+        return target;
     }
 }

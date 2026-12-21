@@ -12,6 +12,7 @@ import compiler.compiler, compiler.type;
 /** Parses and compiles a PRINT statement */
 class Print_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

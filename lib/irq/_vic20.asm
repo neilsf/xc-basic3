@@ -10,8 +10,8 @@ VIA_IRQEN EQU $912E
 	; bit 1 - system interrupts enabled
 IRQ_TIMER EQU 1
 IRQ_SYSTEM EQU 2
-    ; Store timeout value here
-IRQ_TIMER_LATCH HEX 00 00
+    ; (The timeout value, IRQ_TIMER_LATCH, and the handler's address
+    ; are in RAM, see libvars.asm)
 
 	MAC irqenable
     sei
@@ -44,9 +44,9 @@ IRQ_TIMER_LATCH HEX 00 00
 	
 	MAC onirqgosub
 	lda #<{2}
-	sta IRQ_TIMER_V + 1
+	sta IRQ_TIMER_VEC
 	lda #>{2}
-	sta IRQ_TIMER_V + 2
+	sta IRQ_TIMER_VEC + 1
     IF {1} == IRQ_TIMER
     pla
     sta IRQ_TIMER_LATCH + 1
@@ -83,8 +83,7 @@ XCBIRQ	SUBROUTINE
     and #%00100000
     beq .sysirq
 	phsr
-IRQ_TIMER_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_TIMER_V
 	plsr
     lda VIA_TIMERBLO
     lda IRQ_TIMER_LATCH
@@ -94,5 +93,10 @@ IRQ_TIMER_V
     jmp $EB18
 .sysirq	
     jmp $EABF
+
+	; The IRQ handler's address is stored in RAM, and this is
+	; the ROM-safe way to call it
+IRQ_TIMER_V
+	jmp (IRQ_TIMER_VEC)
 	
     ENDIF

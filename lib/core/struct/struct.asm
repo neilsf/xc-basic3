@@ -329,12 +329,13 @@
 	pla
 	ENDIF
 	tax
+	; The program may run from ROM, so the operand of the JMP
+	; can't be patched. Jump through a ZP pointer instead.
 	lda.wx {1}
-	sta .jump + 1
+	sta R0
 	lda.wx {2}
-	sta .jump + 2
-.jump
-	jmp $ffff
+	sta R0 + 1
+	jmp (R0)
 	ENDM
 	
 	; ON GOSUB statement
@@ -344,10 +345,15 @@
 	pla
 	ENDIF
 	tax
+	; The program may run from ROM, so the operand of the JSR
+	; can't be patched. Call through a ZP pointer instead.
 	lda.wx {1}
-	sta .jump + 1
+	sta R0
 	lda.wx {2}
-	sta .jump + 2
+	sta R0 + 1
+	jsr .jump
+	jmp .done
 .jump
-	jsr $ffff
+	jmp (R0)
+.done
 	ENDM

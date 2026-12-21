@@ -15,6 +15,7 @@ ERR_DIVZERO				EQU $14
 ERR_ILLEGAL_DIRECT		EQU $15
 
 	MAC seterrhandler
+	import I_RUNTIME_ERROR
 	lda #<{1}
 	sta ERR_VECTOR
 	lda #>{1}
@@ -30,6 +31,7 @@ ERR_ILLEGAL_DIRECT		EQU $15
 	ENDM
 	
 	MAC F_err ; @push
+	import I_RUNTIME_ERROR
 	lda ERRNO
 	IF !FPUSH
 	pha
@@ -60,10 +62,7 @@ RUNTIME_ERROR SUBROUTINE
 	; "error "
 .err HEX 06 45 52 52 4f 52 20
 
-	; Return value of the ERR() function
-ERRNO HEX 00
-
-	; Error redirection vector
-	; If HB = 0 errors won't be redirected
-ERR_VECTOR HEX 00 00
 	ENDIF
+	; ERRNO (return value of the ERR() function) and
+	; ERR_VECTOR (error redirection vector, no redirection if HB = 0)
+	; are defined in libvars.asm, since they must be in RAM

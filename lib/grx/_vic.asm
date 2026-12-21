@@ -22,10 +22,8 @@ SPRPTRM65    EQU $D06E
 	IF USESPR
 bittab_t  HEX 01 02 04 08 10 20 40 80
 bittab_f  HEX FE FD FB F7 EF DF BF 7F
-spritehit DC.B 0
-sprbghit  DC.B 0
-; Sprite collision refresh flag: 0 = Must reread collision 
-sprcollr  DC.B 0
+; (spritehit, sprbghit and sprcollr, the sprite collision flags,
+; are in RAM, see libvars.asm)
 	ENDIF
 
 ; Initialization routine required on MEGA65
@@ -103,7 +101,7 @@ sprinit_m65 SUBROUTINE
 	sta SPRMULTI
 	ENDM
 
-	 MAC sprite_lowcol
+	MAC sprite_lowcol
     sprite_hires {1}
     ENDM
 

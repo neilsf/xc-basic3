@@ -6,6 +6,7 @@ import std.conv, std.algorithm.searching, std.algorithm.iteration,
     std.algorithm.mutation, std.array, std.uni;
 import compiler.compiler, compiler.variable, compiler.type, compiler.helper;
 import language.expression, language.accessor;
+import globals : target;
 
 /** A routine (or function) */
 class Routine
@@ -457,6 +458,11 @@ class RoutineCall : AccessorInterface
     protected void findCandidates()
     {
         routineName = node.children[0].matches.join("");
+        // These functions depend on the KERNAL ROM
+        if (target == "nes" && ["st", "pos", "csrlin"].canFind(routineName.toLower()))
+        {
+            compiler.displayError("Function " ~ routineName.toUpper() ~ " is not available for target nes");
+        }
         candidates = compiler.getRoutines().getVariants(routineName);
     }
 

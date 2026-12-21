@@ -105,7 +105,7 @@ void main(string[] args)
                 SprSubCmd <-  SprSubCmdOnUnderBg /SprSubCmdOnOff / 
 							SprSubCmdAt / SprSubCmdColor /
                              SprSubCmdHiresMulti /
-                             SprSubCmdShape / SprSubCmdXYSize
+                             SprSubCmdShape / SprSubCmdXYSize / SprSubCmdXYFlip
                     SprSubCmdOnOff <- "on"i / "off"i
                     SprSubCmdAt <- "at"i :WS ExprList
                     SprSubCmdColor <- "color"i :WS Expression
@@ -113,6 +113,7 @@ void main(string[] args)
                     SprSubCmdOnUnderBg <- ("on"i | "under"i) :WS "background"i
                     SprSubCmdShape <- "shape"i :WS Expression
                     SprSubCmdXYSize <- "xysize"i :WS ExprList
+                    SprSubCmdXYFlip <- "xyflip"i :WS ExprList
             Sprite_clearhit_stmt <- "sprite"i :WS "clear"i :WS "hit"i
             Sprite_multicolor_stmt <- "sprite"i :WS "multicolor"i :WS ExprList
             
@@ -124,13 +125,16 @@ void main(string[] args)
             Voice_stmt <- "voice"i :WS Expression (:WS VoiceSubCmd)+
                 VoiceSubCmd <- VoiceSubCmdOnOff / VoiceSubCmdADSR /
                               VoiceSubCmdTone / VoiceSubCmdWave / VoiceSubCmdPulse /
-                              VoiceSubCmdFilterOnOff
+                              VoiceSubCmdFilterOnOff / VoiceSubCmdDuration
+                              / VoiceSubCmdSweep
                     VoiceSubCmdOnOff <- "on"i / "off"i
-                    VoiceSubCmdADSR <- "adsr"i :WS ExprList
+                    VoiceSubCmdADSR <- ("adsr"i / "envelope"i) :WS ExprList
                     VoiceSubCmdTone <- "tone"i :WS Expression
                     VoiceSubCmdWave <- "wave"i :WS ("saw"i / "tri"i / "pulse"i / "noise"i )
                     VoiceSubCmdPulse <- "pulse"i :WS Expression
                     VoiceSubCmdFilterOnOff <- "filter"i :WS ("on"i / "off"i)
+                    VoiceSubCmdDuration <- "duration"i :WS Expression
+                    VoiceSubCmdSweep <- "sweep"i :WS ("up"i / "down"i) :WS ExprList
             Filter_stmt <- "filter"i (:WS FilterSubCmd)+
                 FilterSubCmd <- FilterSubCmdCutoff / FilterSubCmdResonance /
                                 FilterSubCmdPass

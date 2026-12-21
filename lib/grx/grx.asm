@@ -395,13 +395,3 @@ CHARSETSEL SET 0
 	  pha
 	ENDIF
 	ENDM
-  
-  IF TARGET == nes
-    
-    
-    ; DECLARE SUB LOAD_PALETTE(addr AS WORD) SHARED STATIC INLINE
-    MAC F_load_palette_word ; @pull
-    
-    ENDM
-
-  ENDIF

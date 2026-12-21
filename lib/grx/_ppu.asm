@@ -69,24 +69,6 @@ OAMDMA        EQU $4014
 	  sta SPRATTR_TABLE + 1,x
 	ENDM
 
-	MAC sprite_xyflip
-	ldx SN
-	lda SPRATTR_TABLE + 2,x
-	and #%00111111
-	sta SPRATTR_TABLE + 2,x
-	pla ; y-flip
-	REPEAT 7
-	  asl
-	REPEND
-	ora SPRATTR_TABLE + 2,x
-	sta SPRATTR_TABLE + 2,x
-	pla ; x-flip
-	REPEAT 6
-	  asl
-	REPEND
-	ora SPRATTR_TABLE + 2,x
-	sta SPRATTR_TABLE + 2,x
-    ENDM
     
 	; DECLARE FUNCTION SPRITEHITBG AS BYTE (sprno AS BYTE) SHARED STATIC INLINE
 	MAC F_spritehitbg_byte ; @pull @push

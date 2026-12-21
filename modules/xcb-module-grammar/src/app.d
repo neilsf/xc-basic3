@@ -105,7 +105,7 @@ void main(string[] args)
                 SprSubCmd <-  SprSubCmdOnUnderBg /SprSubCmdOnOff / 
 							SprSubCmdAt / SprSubCmdColor /
                              SprSubCmdHiresMulti /
-                             SprSubCmdShape / SprSubCmdXYSize
+                             SprSubCmdShape / SprSubCmdXYSize / SprSubCmdXYFlip
                     SprSubCmdOnOff <- "on"i / "off"i
                     SprSubCmdAt <- "at"i :WS ExprList
                     SprSubCmdColor <- "color"i :WS Expression
@@ -113,6 +113,7 @@ void main(string[] args)
                     SprSubCmdOnUnderBg <- ("on"i | "under"i) :WS "background"i
                     SprSubCmdShape <- "shape"i :WS Expression
                     SprSubCmdXYSize <- "xysize"i :WS ExprList
+                    SprSubCmdXYFlip <- "xyflip"i :WS ExprList
             Sprite_clearhit_stmt <- "sprite"i :WS "clear"i :WS "hit"i
             Sprite_multicolor_stmt <- "sprite"i :WS "multicolor"i :WS ExprList
             

@@ -163,7 +163,7 @@ class Sprite_stmt : Statement
                 break;
 
             case "XCBASIC.SprSubCmdXYFlip":
-                if (target != "x16")
+                if (target != "nes")
 				{
 					compiler.displayError("SPRITE XYFLIP not available for target " ~ target);
 				}

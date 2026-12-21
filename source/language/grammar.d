@@ -110,6 +110,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
         rules["SprSubCmdOnUnderBg"] = toDelegate(&SprSubCmdOnUnderBg);
         rules["SprSubCmdShape"] = toDelegate(&SprSubCmdShape);
         rules["SprSubCmdXYSize"] = toDelegate(&SprSubCmdXYSize);
+        rules["SprSubCmdXYFlip"] = toDelegate(&SprSubCmdXYFlip);
         rules["Sprite_clearhit_stmt"] = toDelegate(&Sprite_clearhit_stmt);
         rules["Sprite_multicolor_stmt"] = toDelegate(&Sprite_multicolor_stmt);
         rules["Border_stmt"] = toDelegate(&Border_stmt);
@@ -2914,7 +2915,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd")(p);
+            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd")(p);
         }
         else
         {
@@ -2922,7 +2923,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
                 return *m;
             else
             {
-                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd"), "SprSubCmd")(p);
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd"), "SprSubCmd")(p);
                 memo[tuple(`SprSubCmd`, p.end)] = result;
                 return result;
             }
@@ -2933,12 +2934,12 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd")(TParseTree("", false,[], s));
+            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd")(TParseTree("", false,[], s));
         }
         else
         {
             forgetMemo();
-            return hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd"), "SprSubCmd")(TParseTree("", false,[], s));
+            return hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd"), "SprSubCmd")(TParseTree("", false,[], s));
         }
     }
     static string SprSubCmd(GetName g)
@@ -3196,6 +3197,42 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     static string SprSubCmdXYSize(GetName g)
     {
         return "XCBASIC.SprSubCmdXYSize";
+    }
+
+    static TParseTree SprSubCmdXYFlip(TParseTree p)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip")(p);
+        }
+        else
+        {
+            if (auto m = tuple(`SprSubCmdXYFlip`, p.end) in memo)
+                return *m;
+            else
+            {
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip"), "SprSubCmdXYFlip")(p);
+                memo[tuple(`SprSubCmdXYFlip`, p.end)] = result;
+                return result;
+            }
+        }
+    }
+
+    static TParseTree SprSubCmdXYFlip(string s)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip")(TParseTree("", false,[], s));
+        }
+        else
+        {
+            forgetMemo();
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip"), "SprSubCmdXYFlip")(TParseTree("", false,[], s));
+        }
+    }
+    static string SprSubCmdXYFlip(GetName g)
+    {
+        return "XCBASIC.SprSubCmdXYFlip";
     }
 
     static TParseTree Sprite_clearhit_stmt(TParseTree p)

@@ -32,48 +32,8 @@ KERNAL_RDTIM EQU $FFDE
 	; Initial code that runs when the program is started
 	MAC xbegin
 	
-	IF TARGET != nes
-		; Initialize library variables. The program may run from ROM,
-		; so these can't be preinitialized inline in the code.
-		jsr LIBVARS_INIT
-		spreset
-		framereset
-	ENDIF
-	
-	IF TARGET == c64
-		; Bank out BASIC ROM
-		lda $01
-		and #%11111110
-		sta $01
-	ENDIF
-    IF TARGET == mega65
-        IF USESPR
-          jsr sprinit_m65
-        ENDIF
-    ENDIF
-	IF TARGET == c128
-		; Set up MMU
-		lda #%001110
-		sta MMU
-		; Disable irq based screen editor
-		lda #$ff
-		sta $D8
-		; Disable BASIC IRQ
-		lda INIT_STATUS
-		and #%11111110
-		sta INIT_STATUS
-	ENDIF
-  
-	IF TARGET == x16
-	; Bank KERNAL in
-	lda #$00
-	sta $01
-	ENDIF
-	
-    IF USEIRQ == 1
-		jsr IRQSETUP
-	ENDIF
-		
+	; The NES program starts at the reset vector, which is the first thing
+	; in the program. Nothing may be placed before it.
 	IF TARGET == nes
 NES_RESET	SUBROUTINE
 	sei
@@ -120,6 +80,48 @@ NES_RESET	SUBROUTINE
 	spreset
 	framereset
 	jsr LIBVARS_INIT
+	ENDIF
+	
+	IF TARGET != nes
+		; Initialize library variables. The program may run from ROM,
+		; so these can't be preinitialized inline in the code.
+		jsr LIBVARS_INIT
+		spreset
+		framereset
+	ENDIF
+	
+	IF TARGET == c64
+		; Bank out BASIC ROM
+		lda $01
+		and #%11111110
+		sta $01
+	ENDIF
+    IF TARGET == mega65
+        IF USESPR
+          jsr sprinit_m65
+        ENDIF
+    ENDIF
+	IF TARGET == c128
+		; Set up MMU
+		lda #%001110
+		sta MMU
+		; Disable irq based screen editor
+		lda #$ff
+		sta $D8
+		; Disable BASIC IRQ
+		lda INIT_STATUS
+		and #%11111110
+		sta INIT_STATUS
+	ENDIF
+  
+	IF TARGET == x16
+	; Bank KERNAL in
+	lda #$00
+	sta $01
+	ENDIF
+	
+    IF USEIRQ == 1
+		jsr IRQSETUP
 	ENDIF
 
 	; Init FP workspace

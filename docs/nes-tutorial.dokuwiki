@@ -1,0 +1,656 @@
+====== Programming the Nintendo Entertainment System with XC=BASIC ======
+
+XC=BASIC can compile your BASIC source into a ready-to-run NES cartridge image (a ''.nes'' file) that you can play in any NES emulator or flash to a cartridge.
+
+If you have only used XC=BASIC on Commodore machines, expect the NES to feel quite different. There is no BASIC, no KERNAL, no screen editor and no keyboard. There is a picture processor (the PPU), a sound chip (the APU) and two joypads. This tutorial explains what changes, what you can and cannot use, how to drive the compiler, and how to use the ''nes.bas'' library that ships with XC=BASIC.
+
+**A note on status:** NES support is new and lives on the ''feature/nes'' branch at the time of writing. Everything on this page was checked against the compiler source and the example programs were compiled with it. They have not been run on real hardware.
+
+===== Quick start =====
+
+You need:
+
+  * The ''xcbasic3'' compiler and [[https://dasm-assembler.github.io/|DASM]] (the same as for the other targets)
+  * A NES emulator, for example FCEUX, Mesen or Nestopia
+  * A **CHR file** that holds your tile graphics, including your font (see [[#tiles_and_the_chr_file|Tiles and the CHR file]]). The XC=BASIC repository contains one you can borrow: ''examples/nes_sfx/ascii.chr''
+
+Save this as ''hello.bas'':
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+
+' Rendering is off after reset, so the PPU can be written freely
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)      ' Clear nametable 0
+CALL VMEMSET($23C0, 64, %00000000)   ' Attribute table: palette 0 everywhere
+
+TEXTAT 0, 11, 14, "HELLO, NES!"
+
+CALL BG_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+DO
+    CALL WAIT_FRAME()
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+Compile and run it:
+
+<code>
+xcbasic3 -t nes -c ascii.chr hello.bas hello.nes
+fceux hello.nes
+</code>
+
+Each line of this program is explained in the sections below.
+
+===== Core differences from the Commodore targets =====
+
+==== The output is a cartridge image ====
+
+With ''-t nes'' the compiler produces an iNES 2.0 image, not a ''.prg'' file:
+
+  * The cartridge uses **mapper 0 (NROM)**: no bank switching. The program, the runtime library and your ''DATA'' must fit in 16 KB or 32 KB of PRG-ROM.
+  * The header declares **one 8 KB CHR-ROM bank** when you give a CHR file with ''-c'', and **8 KB of CHR-RAM** (no CHR-ROM) when you do not. By default the nametables use **vertical mirroring**, a good fit for horizontal scrolling. Put ''OPTION SCROLLDIRECTION = "vertical"'' at the top of your program to get horizontal mirroring for vertical scrolling instead (see [[#scrolling|Scrolling]]).
+  * There is no BASIC loader. The ''-b'' option is ignored. So is the start address: ''-o'', ''OPTION STARTADDRESS'' and ''OPTION NOBASICLOADER'' have no effect and make the compiler print a warning, because the start address is fixed by the ROM size (see [[#compiler_flags|Compiler flags]]).
+  * ''-z'' (zero-fill variables) is not available and the compiler rejects it. You do not need it, because the RAM is cleared at reset (see below).
+  * If you do not give an output file name, the default extension is ''.nes''.
+
+==== Your program runs from ROM ====
+
+On a Commodore machine the compiled program lives in RAM. On the NES it lives in ROM, which has three consequences:
+
+  * **Variables cannot have initial values stored in the program.** The compiler reserves variable space in RAM starting at ''$0300''. The reset code clears the whole 2 KB of RAM, so every variable (and every shadow register) is **zero when the program starts**, and the sprite table is set up with all sprites off-screen. Nothing is initialized beyond that, so assign your own starting values in the program itself, and do not assume a variable still holds its old value after you re-run a part of the program.
+  * **''DATA'' is read-only.** Use it for tables, palettes and map data. Point to it with ''@label'' and read it through a pointer or through an array placed at the label, as in ''DIM lut(4) AS BYTE @mytable''. Copy it to RAM first if you need to modify it.
+  * **The program has nowhere to return to.** There is no operating system. ''END'', or simply running past the last statement, halts the CPU in a tight loop. The NMI keeps running, so the picture, sprites and scrolling stay as they were, but your code no longer does anything. Normally a program ends with an endless loop that waits for frames, such as ''DO : CALL WAIT_FRAME() : LOOP''.
+
+==== There is no KERNAL and no screen editor ====
+
+The Commodore statements that depend on the KERNAL ROM have nothing to call on the NES. ''PRINT'', ''INPUT'', ''GET'', ''OPEN'', ''CLOSE'', ''LOAD'', ''SAVE'', ''READ#'', ''WRITE#'', ''SYS'', ''SCREEN'' and ''LOCATE'' are rejected by the compiler with the error ''Statement not supported by target nes''. Text is drawn with ''TEXTAT'' and ''CHARAT'' instead, and input comes from ''JOY()''. The functions ''ST()'', ''POS()'' and ''CSRLIN()'' are rejected as well, because they call KERNAL routines that do not exist.
+
+==== The screen is a tile map built by the PPU ====
+
+There is no text mode with a built-in character ROM. Everything you see is made of 8×8 pixel **tiles** whose pixels are stored in the cartridge's CHR-ROM.
+
+  * The background is a grid of 32×30 tile numbers called a **nametable**. The NES address space has room for four of them (''$2000'', ''$2400'', ''$2800'', ''$2C00''). With vertical mirroring, ''$2000'' and ''$2800'' are the same memory, and so are ''$2400'' and ''$2C00''. You have two independent nametables, side by side.
+  * Each nametable is followed by a 64-byte **attribute table** (''$23C0'' for nametable 0, ''$27C0'' for nametable 1) that picks one of four background palettes for each 2×2 block of tiles. Every byte covers a 4×4 tile area.
+  * There are 32 bytes of **palette RAM**: four background palettes and four sprite palettes, four colors each. Color values are indexes into the NES's fixed master palette (''$00''-''$3F''). The first color is the shared background color.
+  * **Sprites** are individual tiles that can be placed anywhere on the screen. There are 64 of them, numbered 0-63.
+  * The ''BORDER'' and ''BACKGROUND'' statements do not exist on this target, because the color of a pixel comes from the palette.
+
+Because the PPU only accepts new data while it is not drawing, **the order in which you do things matters**. See [[#updating_the_screen_safely|Updating the screen safely]].
+
+==== Memory map ====
+
+^ Range ^ Contents ^
+| ''$0000-$00FF'' | Zero page: compiler registers, PPU shadow registers, floating point workspace, ''FAST'' variables, APU shadow registers, draw buffer |
+| ''$0100-$01FF'' | CPU stack |
+| ''$0200-$02FF'' | Sprite attribute table (OAM shadow). 64 sprites × 4 bytes, copied to the PPU on every frame |
+| ''$0300-$06FF'' | Your variables, growing upwards from ''$0300''. The function stack (parameters and local variables of ''SUB'' and ''FUNCTION'') grows downwards from ''$06FF''. Both are cleared at reset |
+| ''$0700-$07FF'' | String stack |
+| ''$0800-$1FFF'' | Mirrors of ''$0000-$07FF'' |
+| ''$2000-$3FFF'' | PPU registers |
+| ''$4000-$401F'' | APU and joypad registers |
+| ''$6000-$7FFF'' | Extra cartridge RAM, only if you used ''%%--nes-ram%%'' |
+| ''$8000-$FFFF'' | PRG-ROM. A 16 KB image occupies ''$C000-$FFFF'', a 32 KB image occupies ''$8000-$FFFF''. The last six bytes hold the interrupt vectors |
+
+The compiler prints a summary of the segments after a successful build, including the end of your variables, so you can see how close you are to the function stack. If the variables grow past ''$06FF'' it prints a warning that they overlap the function and string stacks.
+
+The zero page is laid out as follows:
+
+^ Range ^ Use ^
+| ''$00-$12'' | Pseudo-registers ''R0''-''RF'', ''SP'', ''RC''-''RE'', ''TH'', ''SN'' |
+| ''$13-$19'' | Frame counter and PPU shadow registers (control, mask, scroll, draw buffer pointer) |
+| ''$1A-$3F'' | Floating point workspace |
+| ''$40-$DA'' | Area for ''FAST'' variables (155 bytes). When it is full, the compiler warns and places the variable in normal RAM. Do not ''POKE'' here unless you know which variables live there |
+| ''$DB-$E7'' | APU shadow registers (only used if the program uses sound) |
+| ''$E8-$FF'' | Draw buffer used by ''DRAW_ROW'' and ''DRAW_COL'' |
+
+==== Text and the character set ====
+
+String literals are normally converted to PETSCII, which is meaningless on the NES. Start every NES program with
+
+<code>
+OPTION ASCII
+</code>
+
+so that strings stay plain ASCII.
+
+''TEXTAT'' and ''CHARAT'' then write the **ASCII code minus 32** as the tile number. That means the font in your CHR file must have the space character at tile 0, ''!'' at tile 1, ''A'' at tile 33 and so on. The ''ascii.chr'' file in the repository is laid out like this.
+
+==== Interrupts ====
+
+The NES has no raster interrupt. The only interrupt the runtime uses is the **NMI**, which the PPU raises at the start of every vertical blank (60 times per second on an NTSC console, 50 on PAL). Its handler, which is part of the library, does the following on every frame:
+
+  * copies the sprite table at ''$0200'' to the PPU (sprite DMA)
+  * performs the draw requests queued by ''DRAW_ROW'' and ''DRAW_COL''
+  * writes the scroll position set with ''HSCROLL'' and ''VSCROLL''
+  * increments the frame counter that ''WAIT_FRAME'' waits for
+
+The handler saves and restores the CPU registers and the pseudo-registers it uses, so your code can be interrupted at any point without side effects.
+
+The NMI is **off after reset**. You turn it on with ''CALL VBLANK_NMI_ENABLE(1)''. Until you do, sprites do not appear, scroll values are not applied and ''WAIT_FRAME'' never returns. Statements such as ''ON RASTER'' and ''ON IRQ'' are not available.
+
+===== What is and is not supported =====
+
+==== Language ====
+
+The core of the language is independent of the target and works as on the other platforms: variables of all numeric types (including ''FLOAT''), arrays, strings, ''TYPE'', ''SUB'' and ''FUNCTION'', all control structures including ''SELECT CASE'', ''GOSUB'', ''ON ... GOSUB/GOTO'', ''CONST'', ''DATA'', ''INCLUDE'', ''INCBIN'', inline ''ASM'', ''PEEK'', ''POKE'', ''DEEK'', ''DOKE'', ''MEMCPY'' and ''MEMSET''.
+
+Remember that ''FLOAT'' and the string routines are slow on a 1.79 MHz 6502 that has to finish its work inside a 1/60 s frame.
+
+==== Statements and functions ====
+
+^ Statement or function ^ On the NES ^
+| ''TEXTAT'' | **Supported, new syntax.** ''TEXTAT nametable, x, y, text''. Writes to the PPU immediately. Exactly 4 arguments: there is no color argument, a fifth argument is a compile error |
+| ''CHARAT'' | **Supported, new syntax.** ''CHARAT nametable, x, y, tile''. Writes to the PPU immediately. Exactly 4 arguments, a fifth (color) argument is a compile error |
+| ''CHARSET'' | **Supported.** Picks the pattern table (0 or 1) used for the background |
+| ''HSCROLL'', ''VSCROLL'' | **Supported.** Accept a value from 0 to 511. The ninth bit selects the nametable. Applied at the next NMI |
+| ''SPRITE'' ... ''SHAPE'', ''AT'' | **Supported.** 64 sprites (0-63), 8-bit X and Y coordinates, the sprite number can be an expression |
+| ''SPRITE'' ... ''COLOR'' | **Supported.** ''SPRITE n COLOR p'' selects sprite palette 0-3 |
+| ''SPRITE'' ... ''UNDER BACKGROUND'', ''ON BACKGROUND'' | **Supported.** Puts the sprite behind or in front of the background tiles (the sprite priority bit) |
+| ''SPRITE'' ... ''XYFLIP'' | **Supported.** ''SPRITE n XYFLIP x, y'' flips the sprite horizontally (''x'' = 1) and vertically (''y'' = 1) |
+| ''SPRITE'' ... ''ON/OFF'', ''HIRES'', ''MULTI'', ''XYSIZE'', ''ZDEPTH'' | **Not supported.** The compiler reports an error. To hide a sprite, move it below the screen with ''AT x, 255'' |
+| ''SPRITEHITBG(n)'' | **Supported for sprite 0 only.** Returns true when the PPU's sprite 0 hit flag is set, and false for any other sprite number |
+| ''SPRITEHIT'', ''SPRITE CLEAR HIT'', ''SPRITE MULTICOLOR'', ''SPRITE CLEAR'' | **Not supported** |
+| ''BORDER'', ''BACKGROUND'' | **Not supported.** The compiler reports an error. Set colors in the palette instead |
+| ''JOY(n)'' | **Supported.** ''n'' is 1 or 2, returns the buttons of that pad as a bit mask |
+| ''SOUND CLEAR'', ''VOICE'' | **Supported**, with different sub-commands (see [[#sound|Sound]]). 4 voices: two pulse, triangle, noise. A voice number above 4 is a compile error |
+| ''VOICE ... WAVE'', ''VOICE ... FILTER'', ''FILTER'', ''VOLUME'' | **Not supported.** The compiler reports an error |
+| ''ON RASTER'', ''ON TIMER'', ''ON SPRITE'', ''ON BACKGROUND'', ''ON IRQ'' | **Not supported.** The compiler reports an error |
+| ''TI()'', ''TIME$()'' | **Not supported.** Count frames with ''WAIT_FRAME'' instead |
+| ''PRINT'', ''INPUT'', ''GET'', ''OPEN'', ''CLOSE'', ''LOAD'', ''SAVE'', ''READ#'', ''WRITE#'', ''SYS'', ''SCREEN'', ''LOCATE'' | **Not supported.** The compiler reports an error |
+| ''ST()'', ''POS()'', ''CSRLIN()'' | **Not supported.** They call KERNAL routines that do not exist, the compiler reports an error |
+| ''ADSR'' (voice sub-command) | Deprecated everywhere. Use ''ENVELOPE'' |
+
+==== Quick reference of the new arguments ====
+
+<code>
+TEXTAT  nametable, x, y, text
+CHARAT  nametable, x, y, tile
+SPRITE  n SHAPE tile AT x, y
+HSCROLL 0..511
+VSCROLL 0..511
+CHARSET 0..1
+</code>
+
+Note that for ''TEXTAT'' and ''CHARAT'' the nametable number (0-3) is the **first** argument.
+
+===== Compiler flags =====
+
+The usual options (''-t'', ''-d'', ''-s'', ''-l'', ''-k'', ''-p'', ''-v'', ''-i'') work as on the other targets. These three options are specific to the NES target (with any other target they have no effect and the compiler prints a warning):
+
+^ Option ^ Long form ^ Values ^ Default ^
+| ''-r'' | ''%%--nes-rom%%'' | 16 or 32 | 16 |
+| ''-a'' | ''%%--nes-ram%%'' | 1, 2, 4 or 8 | none |
+| ''-c'' | ''%%--nes-charrom%%'' | path to a file | none |
+
+The target is chosen with ''-t nes'':
+
+<code>
+xcbasic3 -t nes [--nes-rom=16|32] [--nes-ram=1|2|4|8] [--nes-charrom=file.chr] source.bas [game.nes]
+</code>
+
+==== %%--nes-rom%% (-r): PRG-ROM size ====
+
+The size of the program ROM in kilobytes. It decides where the program is placed.
+
+^ Value ^ Program address range ^
+| 16 (default) | ''$C000-$FFF9'' |
+| 32 | ''$8000-$FFF9'' |
+
+The compiler adds the library, your code and your ''DATA'' to this space. If they do not fit, the build fails and the compiler suggests using ''%%--nes-rom=32%%''. Any other value than 16 or 32 is an error. Use 32 only when your program outgrows 16 KB.
+
+==== %%--nes-ram%% (-a): extra cartridge RAM ====
+
+Declares extra PRG-RAM on the cartridge, in kilobytes. This only sets a field in the header (it is volatile RAM, not battery-backed, so it does not survive power-off). The RAM appears at ''$6000-$7FFF'' and **the compiler never puts anything there**, so it is entirely yours. Use it for large buffers:
+
+<code>
+DIM buffer(16) AS BYTE @$6000
+buffer(0) = 5
+POKE $6001, 42
+</code>
+
+The standard 2 KB of console RAM is always present and needs no option. When the option is omitted, no extra RAM is declared. An invalid value is an error.
+
+==== %%--nes-charrom%% (-c): tile graphics ====
+
+The path of a file holding the CHR data. The compiler assembles the PRG-ROM and then appends this file to the image. Mapper 0 has a single 8 KB CHR bank (two pattern tables of 256 tiles, 16 bytes per tile), so a complete CHR file is 8192 bytes. A shorter file is **padded with zeros** to 8192 bytes by the compiler. A larger file, or one that does not exist, is an error.
+
+If you omit the option (or the file is empty), the header declares **8 KB of CHR-RAM** instead of CHR-ROM. The cartridge then has no tile graphics until your program copies them into the pattern tables at ''$0000-$1FFF'' of the PPU address space, for instance with ''MEMCPYMV''.
+
+==== Examples ====
+
+<code>
+# Smallest build
+xcbasic3 -t nes -c font.chr game.bas game.nes
+
+# 32 KB program with 8 KB of extra RAM
+xcbasic3 -t nes -r 32 -a 8 -c font.chr game.bas game.nes
+
+# Keep the intermediate assembly and a symbol file
+xcbasic3 -t nes -k -s game.sym -c font.chr game.bas game.nes
+</code>
+
+===== Tiles and the CHR file =====
+
+The CHR file holds the pictures. The PPU has two **pattern tables** of 256 tiles each. The first one is at PPU address ''$0000'' and the second one at ''$1000''. Each tile is 8×8 pixels with 2 bits per pixel (so 4 colors from the palette selected for that tile), stored in 16 bytes.
+
+You choose which table to use independently for the background and for sprites:
+
+  * ''CHARSET n'' or ''CALL BG_SET_PATTERNTBL(n)'': pattern table for the background
+  * ''CALL SPRITES_SET_PATTERNTBL(n)'': pattern table for the sprites
+
+After a reset both are 0. In the examples below everything uses table 0.
+
+To make a CHR file, use a tile editor such as NES Screen Tool or YY-CHR. A simple approach for a first project is a single 4 KB table with the ASCII font in tiles 0-95 and your sprite graphics further up, then pad to 8 KB. The sample ''ascii.chr'' follows this layout: tile 0 is a space, tile 33 is an ''A'' and tile ''$E2'' is an arrow that the examples use as a sprite.
+
+===== The nes.bas library =====
+
+The compiler provides the NES-specific statements, but the routines that set up and drive the PPU are written in BASIC and shipped in the library file ''nes.bas''. Include it at the top of the program:
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+</code>
+
+All of its routines are ''SUB''s, so call them with ''CALL''. The on/off switches and the pattern table numbers use only the lowest bit of the argument, so pass 0 or 1.
+
+==== Overview ====
+
+^ Routine ^ Purpose ^
+| ''VBLANK_NMI_ENABLE(is_enabled)'' | Turn the vertical blank NMI on or off |
+| ''WAIT_FRAME()'' | Wait until the next frame has started |
+| ''BG_ENABLE(is_enabled)'' | Show or hide the background |
+| ''SPRITES_ENABLE(is_enabled)'' | Show or hide the sprites |
+| ''BG_SET_PATTERNTBL(tbl_no)'' | Choose pattern table 0 or 1 for the background |
+| ''SPRITES_SET_PATTERNTBL(tbl_no)'' | Choose pattern table 0 or 1 for the sprites |
+| ''SPRITES_SET_DBLHEIGHT(is_enabled)'' | Switch between 8×8 and 8×16 sprites |
+| ''COLOR_FILTER(r, g, b)'' | Tint the picture by emphasizing red, green and/or blue |
+| ''GREYSCALE_ENABLE(is_enabled)'' | Turn greyscale mode on or off |
+| ''LOAD_PALETTE(addr)'' | Copy 32 bytes from ''addr'' into palette RAM |
+| ''VMEMSET(vAddr, cntBytes, value)'' | Fill video memory with a value |
+| ''MEMCPYMV(srcAddr, targetAddr, cntBytes)'' | Copy bytes from CPU memory to video memory |
+| ''DRAW_ROW(nametblNo, x, y, srcAddr, cntBytes)'' | Queue a horizontal run of tiles to be drawn at the next vertical blank |
+| ''DRAW_COL(nametblNo, x, y, srcAddr, cntBytes)'' | Queue a vertical run of tiles to be drawn at the next vertical blank |
+
+==== Starting up and the frame loop ====
+
+''VBLANK_NMI_ENABLE(1)'' starts the NMI. It is usually the last setup step. ''WAIT_FRAME()'' then waits until the NMI has run, which synchronizes your loop to the display (one iteration per frame, 60 per second). A game loop therefore looks like this:
+
+<code>
+CALL VBLANK_NMI_ENABLE(1)
+DO
+    CALL WAIT_FRAME()
+    ' read the pad, move things, set sprites ...
+LOOP
+</code>
+
+If you call ''WAIT_FRAME()'' while the NMI is off, the program hangs.
+
+''BG_ENABLE'' and ''SPRITES_ENABLE'' switch the two layers on. Both are off after reset, so a program that forgets them shows a blank screen. While the PPU is drawing, the left-most 8 pixel column is clipped for both layers (the library never sets the PPU mask bits that would show it), so leave column 0 empty.
+
+==== Palettes ====
+
+''LOAD_PALETTE(addr)'' copies 32 bytes from ''addr'' to palette RAM. The usual way is to put them in a ''DATA'' block and pass its address:
+
+<code>
+CALL LOAD_PALETTE(@palette)
+' ...
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00   ' background palettes 0 and 1
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00   ' background palettes 2 and 3
+DATA AS BYTE $0F, $16, $27, $18,  $0F, $30, $10, $00   ' sprite palettes 0 and 1
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00   ' sprite palettes 2 and 3
+</code>
+
+Here ''$0F'' is black, ''$30'' white and ''$10'' light grey. The first byte of the first palette is the screen background color. Look up the full 64-color master palette in any NES reference.
+
+To pick which of the four background palettes a 2×2 block of tiles uses, write the attribute table. Each byte covers a 4×4 tile area, two bits per 2×2 block. Filling the table with a repeating value is the easy case:
+
+<code>
+CALL VMEMSET($23C0, 64, %01010101)   ' every block uses background palette 1
+</code>
+
+''COLOR_FILTER(r, g, b)'' darkens the other two channels, which gives a colored tint. For example ''CALL COLOR_FILTER(1, 0, 0)'' emphasizes red.
+
+==== Writing to video memory ====
+
+''VMEMSET'' and ''MEMCPYMV'' write to PPU memory addresses. These are not CPU addresses: ''$2000'' is the first nametable, ''$3F00'' is palette RAM, ''$0000'' is the first pattern table.
+
+<code>
+CALL VMEMSET($2000, 32 * 30, 0)                   ' Clear nametable 0 (960 tiles)
+CALL VMEMSET($2400, 32 * 30, 0)                   ' Clear nametable 1
+CALL MEMCPYMV(@map, $2000 + 32 * 5, 32)           ' Copy one row of a map to row 5
+</code>
+
+''VMEMSET'' takes a 16-bit count. ''MEMCPYMV'' copies from CPU memory (RAM or ROM) and also takes a 16-bit count.
+
+==== Updating the screen safely ====
+
+The PPU can only be written without side effects while rendering is off or during the vertical blank. This is the most important thing to learn about NES programming. ''TEXTAT'', ''CHARAT'', ''LOAD_PALETTE'', ''VMEMSET'' and ''MEMCPYMV'' all write to the PPU **immediately**. Use them as follows:
+
+  * **During setup**, before you turn the NMI and rendering on. This is how the examples on this page work.
+  * **While the screen is blanked.** Turn off the NMI and the layers first, do your updates, and turn them back on:
+
+<code>
+CALL VBLANK_NMI_ENABLE(0)
+CALL BG_ENABLE(0)
+CALL SPRITES_ENABLE(0)
+' ... TEXTAT, VMEMSET, MEMCPYMV ... (loading a new level, for example)
+CALL BG_ENABLE(1)
+CALL SPRITES_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+</code>
+
+  * **While the game is running**, use the buffered routines ''DRAW_ROW'' and ''DRAW_COL'' described next. They only record the request. The NMI handler draws it at the right moment.
+
+==== Buffered drawing ====
+
+<code>
+CALL DRAW_ROW(nametblNo, x, y, srcAddr, cntBytes)
+CALL DRAW_COL(nametblNo, x, y, srcAddr, cntBytes)
+</code>
+
+Both queue ''cntBytes'' tile numbers read from ''srcAddr'' to be written at column ''x'', row ''y'' of nametable ''nametblNo'' during the next vertical blank. ''DRAW_ROW'' writes them from left to right and ''DRAW_COL'' from top to bottom.
+
+A few rules:
+
+  * The bytes are **tile numbers**, not ASCII. For text, subtract 32 from each character.
+  * The data is read when the NMI runs, not when you call the routine. Keep the buffer unchanged until the next frame has started, or put the data in ROM.
+  * The queue holds **four requests per frame**. Further requests are silently ignored until the NMI has emptied the queue.
+  * The vertical blank is short. Together with the sprite copy, it leaves time for roughly 100 tile writes per frame, so keep the queued runs small.
+  * It is safe to call ''DRAW_ROW'' and ''DRAW_COL'' at any time, even if the NMI arrives while the routine is running: a request only becomes visible to the NMI handler once it is complete.
+
+This example prints a counter that changes every frame without touching the PPU directly:
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+
+DIM score AS WORD
+DIM scoretxt$ AS STRING * 6
+DIM buf(6) AS BYTE
+DIM i AS BYTE
+
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)
+CALL BG_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+score = 0
+DO
+    CALL WAIT_FRAME()
+    score = score + 1
+    scoretxt$ = STR$(score)
+    FOR i = 0 TO 5
+        buf(i) = 0                                   ' tile 0 is a space
+    NEXT i
+    FOR i = 0 TO LEN(scoretxt$) - 1
+        buf(i) = ASC(MID$(scoretxt$, i + 1, 1)) - 32 ' ASCII to tile number
+    NEXT i
+    CALL DRAW_ROW(0, 13, 2, @buf, 6)
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+===== Sprites =====
+
+Sprites are drawn from the table at ''$0200''. Each sprite uses four bytes (Y, tile, attributes, X) and the NMI copies the whole table to the PPU every frame. You set them with the ''SPRITE'' statement:
+
+<code>
+SPRITE 0 SHAPE $E2 AT 120, 112
+</code>
+
+  * The sprite number is 0 to 63 and can be a variable.
+  * ''SHAPE'' is the tile number from the sprite pattern table.
+  * ''AT x, y'' takes **byte** coordinates. Unlike on the C64 there are no 9-bit X positions. The sprite appears one scanline below ''y''.
+  * Sprites are 8×8 by default. ''SPRITES_SET_DBLHEIGHT(1)'' selects the PPU's 8×16 mode. ''SHAPE'' always stores the value you give as the raw tile byte, so in 8×16 mode you have to use the hardware's numbering: bit 0 selects the pattern table (0 = ''$0000'', 1 = ''$1000''), bits 7-1 select the tile pair, whose top tile is the even tile number ''n AND $FE'' of that table and whose bottom tile is the next one.
+
+The reset code moves all 64 sprites off-screen, so nothing shows up until you place a sprite with ''SPRITE''. To hide a sprite later, move it below the visible area: ''SPRITE n AT x, 255''.
+
+''SPRITE n COLOR p'' selects one of the four sprite palettes (0-3). ''SPRITE n UNDER BACKGROUND'' and ''SPRITE n ON BACKGROUND'' set the priority of a sprite. The attribute byte at ''$0200 + 4*n + 2'' holds the sprite's palette (bits 0-1), its priority (bit 5, set = behind the background) and horizontal and vertical flip (bits 6 and 7). The statements above change only their own bits. ''SPRITE n XYFLIP x, y'' sets the two flip bits (''x'' = 1 flips horizontally, ''y'' = 1 vertically) and leaves the other bits alone.
+
+==== Reading the joypads ====
+
+''JOY(1)'' and ''JOY(2)'' return the state of the two controllers as a bit mask, one bit per button. Define constants for readability:
+
+<code>
+CONST JOY_RIGHT  = 1
+CONST JOY_LEFT   = 2
+CONST JOY_DOWN   = 4
+CONST JOY_UP     = 8
+CONST JOY_START  = 16
+CONST JOY_SELECT = 32
+CONST JOY_B      = 64
+CONST JOY_A      = 128
+</code>
+
+The next program moves a sprite with the D-pad:
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+
+CONST JOY_RIGHT = 1
+CONST JOY_LEFT = 2
+CONST JOY_DOWN = 4
+CONST JOY_UP = 8
+
+DIM px AS BYTE FAST
+DIM py AS BYTE FAST
+DIM pad AS BYTE FAST
+
+px = 120 : py = 112
+
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)
+TEXTAT 0, 6, 3, "MOVE THE ARROW WITH THE D-PAD"
+
+CALL BG_ENABLE(1)
+CALL SPRITES_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+DO
+    CALL WAIT_FRAME()
+    pad = JOY(1)
+    IF pad AND JOY_LEFT  THEN px = px - 1
+    IF pad AND JOY_RIGHT THEN px = px + 1
+    IF pad AND JOY_UP    THEN py = py - 1
+    IF pad AND JOY_DOWN  THEN py = py + 1
+    SPRITE 0 SHAPE $E2 AT px, py
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $16, $27, $18,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+This reads the pad once per frame. To detect a button //press// instead of a button being held, remember the previous state and look for bits that are now set but were not before: ''pressed = pad AND (old XOR 255)''.
+
+===== Scrolling =====
+
+The PPU scrolls the background by shifting the window over the nametables. ''HSCROLL'' and ''VSCROLL'' take a value of 0-511 whose lower 8 bits are the pixel offset and whose ninth bit selects which nametable the window starts in. The values are stored and applied by the NMI at the start of the next frame, so call them in your frame loop. Keep ''VSCROLL'' below 240, because the screen is only 240 pixels high.
+
+By default the compiler sets vertical mirroring in the header, so nametables 0 and 1 sit side by side and are scrolled horizontally.
+
+To scroll vertically, put the following directive before any other statement:
+
+<code>
+OPTION SCROLLDIRECTION = "vertical"
+</code>
+
+It makes the compiler write **horizontal mirroring** in the header, so nametable 0 sits above nametable 1 (''$2000'' and ''$2400'' are separate, ''$2800'' mirrors ''$2000'' and ''$2C00'' mirrors ''$2400''). The other accepted value is ''"horizontal"'', which is the default. The option is only available with ''-t nes'' and any other value is an error. The nametable numbers you pass to ''TEXTAT'' and ''CHARAT'' do not change: with this option nametable 1 is the lower screen.
+
+This program scrolls two screens of text:
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+
+DIM x AS WORD FAST
+
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)
+CALL VMEMSET($2400, 32 * 30, 0)
+TEXTAT 0, 2, 5, "THIS IS NAMETABLE 0"
+TEXTAT 1, 2, 5, "THIS IS NAMETABLE 1"
+
+x = 0
+CALL BG_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+DO
+    CALL WAIT_FRAME()
+    HSCROLL x
+    x = x + 1
+    IF x = 512 THEN x = 0
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+The vertical version differs in the option and in the scroll loop. The screen is 240 pixels high, so the 9th bit of ''VSCROLL'' has to switch the nametable at 240 instead of 256. Count from 0 to 479 and convert the position:
+
+<code>
+OPTION ASCII
+OPTION SCROLLDIRECTION = "vertical"
+INCLUDE "nes.bas"
+
+DIM y AS WORD FAST
+DIM s AS WORD FAST
+
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)
+CALL VMEMSET($2400, 32 * 30, 0)
+TEXTAT 0, 2, 5, "THIS IS THE UPPER SCREEN"
+TEXTAT 1, 2, 5, "THIS IS THE LOWER SCREEN"
+
+y = 0
+CALL BG_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+DO
+    CALL WAIT_FRAME()
+    IF y < 240 THEN
+        s = y
+    ELSE
+        s = y + 16  ' 256 + (y - 240): second nametable
+    END IF
+    VSCROLL s
+    y = y + 1
+    IF y = 480 THEN y = 0
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+===== Sound =====
+
+The NES sound chip (APU) has four voices that the ''VOICE'' statement addresses by number:
+
+^ Voice ^ Channel ^
+| 1 | Pulse 1 |
+| 2 | Pulse 2 |
+| 3 | Triangle |
+| 4 | Noise |
+
+The sound statements use the same syntax as on the other targets, but the sub-commands differ. You can chain any number of them in one ''VOICE'' statement.
+
+^ Statement ^ Meaning ^
+| ''SOUND CLEAR'' | Silence the APU and reset all voice settings. Call this once at the start |
+| ''VOICE n ON'' / ''VOICE n OFF'' | Enable or disable a voice (1-4) |
+| ''VOICE n TONE t'' | Set the pitch and **trigger the note** |
+| ''VOICE n DURATION d'' | How long the note lasts: an index (0-31) into the APU's length counter table. See the NESdev wiki for the table |
+| ''VOICE n ENVELOPE e'' | Volume or envelope decay rate (0-15) of the pulse and noise voices. On the triangle voice 3 it sets the linear counter that gates the note (0-127) |
+| ''VOICE n PULSE p'' | Duty cycle of the pulse voices 1 and 2 (0-3: 12.5%, 25%, 50%, 75%). Other voices are a compile error |
+| ''VOICE n SWEEP UP s, p'' / ''SWEEP DOWN s, p'' | Frequency sweep for the pulse voices 1 and 2 (other voices are a compile error). ''s'' is the shift amount (0-7) and ''p'' the update period (0-7) |
+
+Things to know:
+
+  * ''TONE'' starts the note, so place it **last** in the statement. ''DURATION'', ''ENVELOPE'', ''PULSE'' and ''SWEEP'' must come before it to take effect on that note.
+  * For the pulse and triangle voices ''TONE'' is an 11-bit timer value (0-2047, higher bits are ignored). **Smaller values give higher pitches.** On an NTSC console the pulse frequency is about 1789773 / (16 × (t + 1)) Hz and the triangle is one octave lower for the same value.
+  * For the noise voice only the low byte of ''TONE'' is used. Bits 0-3 select the noise period and bit 7 selects the short, metallic noise mode.
+  * ''VOICE n ENVELOPE'' takes exactly one parameter on the NES (the SID's four ADSR parameters do not exist). On pulse voices it leaves the duty cycle set by ''PULSE'' unchanged.
+  * The triangle voice has no volume control. Its ''ENVELOPE'' value is the linear counter, which sets how long the note lasts. If you do not give one, ''DURATION'' on voice 3 uses the maximum, 127.
+
+An example that plays a sound effect whenever you press A or B:
+
+<code>
+OPTION ASCII
+INCLUDE "nes.bas"
+
+CONST JOY_A = 128
+CONST JOY_B = 64
+
+DIM pad AS BYTE FAST
+DIM old AS BYTE FAST
+
+CALL LOAD_PALETTE(@palette)
+CALL VMEMSET($2000, 32 * 30, 0)
+TEXTAT 0, 4, 12, "PRESS A OR B TO MAKE NOISE"
+CALL BG_ENABLE(1)
+CALL VBLANK_NMI_ENABLE(1)
+
+SOUND CLEAR
+VOICE 1 ON
+VOICE 4 ON
+old = 0
+
+DO
+    CALL WAIT_FRAME()
+    pad = JOY(1)
+    IF (pad AND JOY_A) AND NOT (old AND JOY_A) THEN
+        ' Pulse 1: a rising blip
+        VOICE 1 PULSE 2 DURATION 6 ENVELOPE 8 SWEEP UP 2, 4 TONE 160
+    END IF
+    IF (pad AND JOY_B) AND NOT (old AND JOY_B) THEN
+        ' Noise: a short hit
+        VOICE 4 DURATION 6 ENVELOPE 15 TONE 255
+    END IF
+    old = pad
+LOOP
+
+palette:
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+DATA AS BYTE $0F, $30, $10, $00,  $0F, $30, $10, $00
+</code>
+
+See also the full example ''examples/nes_sfx/sfx.bas'' in the XC=BASIC repository.
+
+===== Troubleshooting =====
+
+^ Symptom ^ Likely cause ^
+| Blank screen | The layers are off after reset. Call ''BG_ENABLE(1)'' and/or ''SPRITES_ENABLE(1)'' |
+| The program hangs in ''WAIT_FRAME()'' | The NMI is off. Call ''VBLANK_NMI_ENABLE(1)'' first |
+| Sprites do not appear or do not move | The NMI is off (the sprite table is only copied by the NMI), or ''SPRITES_ENABLE(1)'' was not called |
+| Garbled or shifted text | ''OPTION ASCII'' is missing, or the font in the CHR file does not start with a space at tile 0 |
+| Text in column 0 is invisible | The left-most 8 pixel column is clipped. Start at column 1 |
+| Flicker, wrong tiles or jumping background | You wrote to the PPU while the picture was being drawn. Use the buffered routines, or blank the screen first |
+| The program stops reacting after its last line | ''END'' or running off the end halts the CPU. Finish with an endless loop |
+| Empty or garbage tiles | There is no CHR-ROM. Give a CHR file with ''-c'', or copy tile data into the pattern tables yourself |
+| ''Statement not supported by target nes'' | You used a Commodore-specific statement. See [[#what_is_and_is_not_supported|What is and is not supported]] |
+| The build fails with an ''Origin Reverse-indexed'' message | The program does not fit in the PRG-ROM. Use ''%%--nes-rom=32%%'' or make the program smaller |

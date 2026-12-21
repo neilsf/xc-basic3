@@ -22,23 +22,23 @@ class Charat_stmt : Statement
     void process()
     {
         ParseTree argList = this.node.children[0].children[0];
-        Expression[5] e;
-        Type[5] expectedTypes;
-        for (int i = 0; i < 5; i++)
+        Expression[4] e;
+        Type[4] expectedTypes;
+        for (int i = 0; i < 4; i++)
         {
             expectedTypes[i] = compiler.getTypes().get(Type.UINT8);
         }
         const ulong argsCount = argList.children.length;
         const ulong minArgsCount = target == "nes" ? 4 : 3;
-        const ulong maxArgsCount = target == "nes" ? 5 : 4;
+        const ulong maxArgsCount = 4;
+        // The NES has no per-character color, the 4 arguments are the nametable, x, y and the text/char
+        const bool hasColor = target != "nes" && argsCount == maxArgsCount;
         if (argsCount < minArgsCount || argsCount > maxArgsCount)
         {
             compiler.displayError(
-				format(
-					"Wrong number of arguments (expected %s or %s)",
-					minArgsCount,
-					maxArgsCount
-				)
+				minArgsCount == maxArgsCount
+					? format("Wrong number of arguments (expected %s)", maxArgsCount)
+					: format("Wrong number of arguments (expected %s or %s)", minArgsCount, maxArgsCount)
 			);
         }
         for (int i = 0; i < argsCount; i++)
@@ -48,11 +48,7 @@ class Charat_stmt : Statement
             e[i].eval();
         }
         if (target == "nes")
-        {	// Argument push order: [color,] sc, x, y, namtbl
-			if (argsCount == 5)
-			{
-				appendCode(e[4].toString());
-			}
+        {	// Argument push order: sc, x, y, namtbl
 			appendCode(e[3].toString());
 			appendCode(e[1].toString());
 			appendCode(e[2].toString());
@@ -69,7 +65,7 @@ class Charat_stmt : Statement
 			appendCode(e[1].toString());
 		}
         appendCode("    charat "
-					~ (argsCount == maxArgsCount ? "1" : "0")
+					~ (hasColor ? "1" : "0")
 					~ "\n");
     }
 }

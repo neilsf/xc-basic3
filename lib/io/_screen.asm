@@ -303,10 +303,6 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
       ldx R0
       stx PPUADDR             ; write the low byte of $2000 address
       sta PPUDATA
-      ; Color currently not supported
-      IF {1} == 1
-        pla
-      ENDIF
     ENDIF
   
     ; Commander X16
@@ -424,10 +420,6 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
 .l1q
       import I_STRSCRATCH
       jsr STRSCRATCH
-      ; Color not supported currently
-      IF {1} == 1
-        pla
-      ENDIF
     ENDIF
   
 	; Commander X16

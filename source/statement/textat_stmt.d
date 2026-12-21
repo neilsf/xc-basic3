@@ -22,24 +22,24 @@ class Textat_stmt : Statement
     void process()
     {
         ParseTree argList = this.node.children[0].children[0];
-        Expression[5] e;
-        Type[5] expectedTypes;
-        for (int i = 0; i < 5; i++)
+        Expression[4] e;
+        Type[4] expectedTypes;
+        for (int i = 0; i < 4; i++)
         {
             expectedTypes[i] = compiler.getTypes().get(Type.UINT8);
         }
         const ulong argsCount = argList.children.length;
         const ulong minArgsCount = target == "nes" ? 4 : 3;
-        const ulong maxArgsCount = target == "nes" ? 5 : 4;
+        const ulong maxArgsCount = 4;
+        // The NES has no per-character color, the 4 arguments are the nametable, x, y and the text/char
+        const bool hasColor = target != "nes" && argsCount == maxArgsCount;
         const int textArgIndex = target == "nes" ? 3 : 2;
         if (argsCount < minArgsCount || argsCount > maxArgsCount)
         {
             compiler.displayError(
-				format(
-					"Wrong number of arguments (expected %s or %s)",
-					minArgsCount,
-					maxArgsCount
-				)
+				minArgsCount == maxArgsCount
+					? format("Wrong number of arguments (expected %s)", maxArgsCount)
+					: format("Wrong number of arguments (expected %s or %s)", minArgsCount, maxArgsCount)
 			);
         }
         for (int i = 0; i < argsCount; i++)
@@ -56,7 +56,7 @@ class Textat_stmt : Statement
             compiler.displayError("TEXTAT supports primitive types only.");
         }
         // Color
-        if (argsCount == maxArgsCount)
+        if (hasColor)
 		{
 			appendCode(e[argsCount - 1].toString());
 		}
@@ -77,7 +77,7 @@ class Textat_stmt : Statement
 		}
         appendCode(
 			"    textat "
-			~ (argsCount == maxArgsCount ? "1" : "0")
+			~ (hasColor ? "1" : "0")
 			~ "\n"
 		);
     }

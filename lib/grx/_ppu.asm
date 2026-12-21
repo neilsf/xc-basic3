@@ -37,7 +37,7 @@ OAMDMA        EQU $4014
 	  sta SPRATTR_TABLE + 2,x
 	ENDM
 
-	MAC sprite_at; @pull
+	MAC sprite_at ; @pull
 	  IF !FPULL
 	    pla ; Y-pos
 	  ENDIF
@@ -61,7 +61,7 @@ OAMDMA        EQU $4014
 	ENDM
 
 	; @TODO - support 8x16 sprites
-	MAC sprite_shape; @pull
+	MAC sprite_shape ; @pull
 	  IF !FPULL
 	    pla
 	  ENDIF

@@ -4,6 +4,7 @@ import language.statement, language.expression;
 
 import compiler.compiler, compiler.type, compiler.variable, compiler.codeblock;
 import pegged.grammar;
+import statement.select_stmt;
 
 import language.expression;
 
@@ -216,6 +217,7 @@ class Exit_for_stmt : Statement
         {
             compiler.displayError("Not in a FOR block");
         }
+        appendCode(Select_stmt.discardOpenSelectors(compiler, block));
         appendCode("    jmp _ENDFOR_" ~ to!string(block.getId()) ~ "\n");
     }
 }

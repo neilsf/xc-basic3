@@ -110,6 +110,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
         rules["SprSubCmdOnUnderBg"] = toDelegate(&SprSubCmdOnUnderBg);
         rules["SprSubCmdShape"] = toDelegate(&SprSubCmdShape);
         rules["SprSubCmdXYSize"] = toDelegate(&SprSubCmdXYSize);
+        rules["SprSubCmdXYFlip"] = toDelegate(&SprSubCmdXYFlip);
         rules["Sprite_clearhit_stmt"] = toDelegate(&Sprite_clearhit_stmt);
         rules["Sprite_multicolor_stmt"] = toDelegate(&Sprite_multicolor_stmt);
         rules["Border_stmt"] = toDelegate(&Border_stmt);
@@ -124,6 +125,8 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
         rules["VoiceSubCmdWave"] = toDelegate(&VoiceSubCmdWave);
         rules["VoiceSubCmdPulse"] = toDelegate(&VoiceSubCmdPulse);
         rules["VoiceSubCmdFilterOnOff"] = toDelegate(&VoiceSubCmdFilterOnOff);
+        rules["VoiceSubCmdDuration"] = toDelegate(&VoiceSubCmdDuration);
+        rules["VoiceSubCmdSweep"] = toDelegate(&VoiceSubCmdSweep);
         rules["Filter_stmt"] = toDelegate(&Filter_stmt);
         rules["FilterSubCmd"] = toDelegate(&FilterSubCmd);
         rules["FilterSubCmdCutoff"] = toDelegate(&FilterSubCmdCutoff);
@@ -2912,7 +2915,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd")(p);
+            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd")(p);
         }
         else
         {
@@ -2920,7 +2923,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
                 return *m;
             else
             {
-                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd"), "SprSubCmd")(p);
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd"), "SprSubCmd")(p);
                 memo[tuple(`SprSubCmd`, p.end)] = result;
                 return result;
             }
@@ -2931,12 +2934,12 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd")(TParseTree("", false,[], s));
+            return         pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd")(TParseTree("", false,[], s));
         }
         else
         {
             forgetMemo();
-            return hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize), "XCBASIC.SprSubCmd"), "SprSubCmd")(TParseTree("", false,[], s));
+            return hooked!(pegged.peg.defined!(pegged.peg.or!(SprSubCmdOnUnderBg, SprSubCmdOnOff, SprSubCmdAt, SprSubCmdColor, SprSubCmdHiresMulti, SprSubCmdShape, SprSubCmdXYSize, SprSubCmdXYFlip), "XCBASIC.SprSubCmd"), "SprSubCmd")(TParseTree("", false,[], s));
         }
     }
     static string SprSubCmd(GetName g)
@@ -3196,6 +3199,42 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
         return "XCBASIC.SprSubCmdXYSize";
     }
 
+    static TParseTree SprSubCmdXYFlip(TParseTree p)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip")(p);
+        }
+        else
+        {
+            if (auto m = tuple(`SprSubCmdXYFlip`, p.end) in memo)
+                return *m;
+            else
+            {
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip"), "SprSubCmdXYFlip")(p);
+                memo[tuple(`SprSubCmdXYFlip`, p.end)] = result;
+                return result;
+            }
+        }
+    }
+
+    static TParseTree SprSubCmdXYFlip(string s)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip")(TParseTree("", false,[], s));
+        }
+        else
+        {
+            forgetMemo();
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("xyflip"), pegged.peg.discard!(WS), ExprList), "XCBASIC.SprSubCmdXYFlip"), "SprSubCmdXYFlip")(TParseTree("", false,[], s));
+        }
+    }
+    static string SprSubCmdXYFlip(GetName g)
+    {
+        return "XCBASIC.SprSubCmdXYFlip";
+    }
+
     static TParseTree Sprite_clearhit_stmt(TParseTree p)
     {
         if(__ctfe)
@@ -3452,7 +3491,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff), "XCBASIC.VoiceSubCmd")(p);
+            return         pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff, VoiceSubCmdDuration, VoiceSubCmdSweep), "XCBASIC.VoiceSubCmd")(p);
         }
         else
         {
@@ -3460,7 +3499,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
                 return *m;
             else
             {
-                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff), "XCBASIC.VoiceSubCmd"), "VoiceSubCmd")(p);
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff, VoiceSubCmdDuration, VoiceSubCmdSweep), "XCBASIC.VoiceSubCmd"), "VoiceSubCmd")(p);
                 memo[tuple(`VoiceSubCmd`, p.end)] = result;
                 return result;
             }
@@ -3471,12 +3510,12 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff), "XCBASIC.VoiceSubCmd")(TParseTree("", false,[], s));
+            return         pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff, VoiceSubCmdDuration, VoiceSubCmdSweep), "XCBASIC.VoiceSubCmd")(TParseTree("", false,[], s));
         }
         else
         {
             forgetMemo();
-            return hooked!(pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff), "XCBASIC.VoiceSubCmd"), "VoiceSubCmd")(TParseTree("", false,[], s));
+            return hooked!(pegged.peg.defined!(pegged.peg.or!(VoiceSubCmdOnOff, VoiceSubCmdADSR, VoiceSubCmdTone, VoiceSubCmdWave, VoiceSubCmdPulse, VoiceSubCmdFilterOnOff, VoiceSubCmdDuration, VoiceSubCmdSweep), "XCBASIC.VoiceSubCmd"), "VoiceSubCmd")(TParseTree("", false,[], s));
         }
     }
     static string VoiceSubCmd(GetName g)
@@ -3524,7 +3563,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR")(p);
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.caseInsensitiveLiteral!("envelope")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR")(p);
         }
         else
         {
@@ -3532,7 +3571,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
                 return *m;
             else
             {
-                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR"), "VoiceSubCmdADSR")(p);
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.caseInsensitiveLiteral!("envelope")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR"), "VoiceSubCmdADSR")(p);
                 memo[tuple(`VoiceSubCmdADSR`, p.end)] = result;
                 return result;
             }
@@ -3543,12 +3582,12 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR")(TParseTree("", false,[], s));
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.caseInsensitiveLiteral!("envelope")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR")(TParseTree("", false,[], s));
         }
         else
         {
             forgetMemo();
-            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR"), "VoiceSubCmdADSR")(TParseTree("", false,[], s));
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("adsr"), pegged.peg.caseInsensitiveLiteral!("envelope")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdADSR"), "VoiceSubCmdADSR")(TParseTree("", false,[], s));
         }
     }
     static string VoiceSubCmdADSR(GetName g)
@@ -3698,6 +3737,78 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     static string VoiceSubCmdFilterOnOff(GetName g)
     {
         return "XCBASIC.VoiceSubCmdFilterOnOff";
+    }
+
+    static TParseTree VoiceSubCmdDuration(TParseTree p)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("duration"), pegged.peg.discard!(WS), Expression), "XCBASIC.VoiceSubCmdDuration")(p);
+        }
+        else
+        {
+            if (auto m = tuple(`VoiceSubCmdDuration`, p.end) in memo)
+                return *m;
+            else
+            {
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("duration"), pegged.peg.discard!(WS), Expression), "XCBASIC.VoiceSubCmdDuration"), "VoiceSubCmdDuration")(p);
+                memo[tuple(`VoiceSubCmdDuration`, p.end)] = result;
+                return result;
+            }
+        }
+    }
+
+    static TParseTree VoiceSubCmdDuration(string s)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("duration"), pegged.peg.discard!(WS), Expression), "XCBASIC.VoiceSubCmdDuration")(TParseTree("", false,[], s));
+        }
+        else
+        {
+            forgetMemo();
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("duration"), pegged.peg.discard!(WS), Expression), "XCBASIC.VoiceSubCmdDuration"), "VoiceSubCmdDuration")(TParseTree("", false,[], s));
+        }
+    }
+    static string VoiceSubCmdDuration(GetName g)
+    {
+        return "XCBASIC.VoiceSubCmdDuration";
+    }
+
+    static TParseTree VoiceSubCmdSweep(TParseTree p)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("sweep"), pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("up"), pegged.peg.caseInsensitiveLiteral!("down")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdSweep")(p);
+        }
+        else
+        {
+            if (auto m = tuple(`VoiceSubCmdSweep`, p.end) in memo)
+                return *m;
+            else
+            {
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("sweep"), pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("up"), pegged.peg.caseInsensitiveLiteral!("down")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdSweep"), "VoiceSubCmdSweep")(p);
+                memo[tuple(`VoiceSubCmdSweep`, p.end)] = result;
+                return result;
+            }
+        }
+    }
+
+    static TParseTree VoiceSubCmdSweep(string s)
+    {
+        if(__ctfe)
+        {
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("sweep"), pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("up"), pegged.peg.caseInsensitiveLiteral!("down")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdSweep")(TParseTree("", false,[], s));
+        }
+        else
+        {
+            forgetMemo();
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("sweep"), pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("up"), pegged.peg.caseInsensitiveLiteral!("down")), pegged.peg.discard!(WS), ExprList), "XCBASIC.VoiceSubCmdSweep"), "VoiceSubCmdSweep")(TParseTree("", false,[], s));
+        }
+    }
+    static string VoiceSubCmdSweep(GetName g)
+    {
+        return "XCBASIC.VoiceSubCmdSweep";
     }
 
     static TParseTree Filter_stmt(TParseTree p)
@@ -3884,7 +3995,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.or!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.caseInsensitiveLiteral!("rom")), pegged.peg.caseInsensitiveLiteral!("ram"))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt")(p);
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("rom"), pegged.peg.caseInsensitiveLiteral!("ram")))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt")(p);
         }
         else
         {
@@ -3892,7 +4003,7 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
                 return *m;
             else
             {
-                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.or!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.caseInsensitiveLiteral!("rom")), pegged.peg.caseInsensitiveLiteral!("ram"))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt"), "Charset_stmt")(p);
+                TParseTree result = hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("rom"), pegged.peg.caseInsensitiveLiteral!("ram")))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt"), "Charset_stmt")(p);
                 memo[tuple(`Charset_stmt`, p.end)] = result;
                 return result;
             }
@@ -3903,12 +4014,12 @@ Simplexp: Simplexp, Term, Factor, Expression, Relation
     {
         if(__ctfe)
         {
-            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.or!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.caseInsensitiveLiteral!("rom")), pegged.peg.caseInsensitiveLiteral!("ram"))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt")(TParseTree("", false,[], s));
+            return         pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("rom"), pegged.peg.caseInsensitiveLiteral!("ram")))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt")(TParseTree("", false,[], s));
         }
         else
         {
             forgetMemo();
-            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.or!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.caseInsensitiveLiteral!("rom")), pegged.peg.caseInsensitiveLiteral!("ram"))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt"), "Charset_stmt")(TParseTree("", false,[], s));
+            return hooked!(pegged.peg.defined!(pegged.peg.and!(pegged.peg.caseInsensitiveLiteral!("charset"), pegged.peg.option!(pegged.peg.and!(pegged.peg.discard!(WS), pegged.peg.or!(pegged.peg.caseInsensitiveLiteral!("rom"), pegged.peg.caseInsensitiveLiteral!("ram")))), pegged.peg.discard!(WS), Expression), "XCBASIC.Charset_stmt"), "Charset_stmt")(TParseTree("", false,[], s));
         }
     }
     static string Charset_stmt(GetName g)

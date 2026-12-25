@@ -31,8 +31,64 @@ KERNAL_RDTIM EQU $FFDE
 
 	; Initial code that runs when the program is started
 	MAC xbegin
+	
+	; The NES program starts at the reset vector, which is the first thing
+	; in the program. Nothing may be placed before it.
+	IF TARGET == nes
+NES_RESET	SUBROUTINE
+	sei
+	cld
+
+	ldx #$40
+	stx $4017    ; disable APU frame IRQ
+	ldx #$FF
+	txs          ; Set up stack
+	inx          ; now X = 0
+	stx PPUCTRL  ; disable NMI
+	stx PPUMASK  ; disable rendering
+	stx $4010    ; disable DMC IRQs
+
+.vblankwait1:       ; First wait for vblank to make sure PPU is ready
+	bit $2002
+	bpl .vblankwait1
+
+	; The contents of the RAM are undefined at power-on. Clear it, so that
+	; all variables and shadow registers start from zero, and move all
+	; sprites off-screen ($FE) in the OAM buffer in page 2.
+	txa          ; A = 0
+.clear
+	sta $00,x
+	sta $0100,x
+	sta $0300,x
+	sta $0400,x
+	sta $0500,x
+	sta $0600,x
+	sta $0700,x
+	lda #$FE
+	sta $0200,x
+	lda #0
+	inx
+	bne .clear
+
+.vblankwait2:      ; Second wait for vblank, PPU is ready after this
+	bit $2002
+	bpl .vblankwait2
+
+	lda #DRAW_BUFFER
+	sta NEXTBUFADDR
+
 	spreset
 	framereset
+	jsr LIBVARS_INIT
+	ENDIF
+	
+	IF TARGET != nes
+		; Initialize library variables. The program may run from ROM,
+		; so these can't be preinitialized inline in the code.
+		jsr LIBVARS_INIT
+		spreset
+		framereset
+	ENDIF
 	
 	IF TARGET == c64
 		; Bank out BASIC ROM
@@ -67,7 +123,7 @@ KERNAL_RDTIM EQU $FFDE
     IF USEIRQ == 1
 		jsr IRQSETUP
 	ENDIF
-	
+
 	; Init FP workspace
 	ldx #[TEMP3 - CHARAC + 1]
 	lda #0
@@ -135,6 +191,13 @@ KERNAL_RDTIM EQU $FFDE
     rts
     ENDIF
 
+	; There is nothing to return to on the NES, so the program just halts
+	; (the NMI handler keeps running)
+	IF TARGET == nes
+.halt
+	jmp .halt
+	ENDIF
+
 	ENDM
 	
 	; DECLARE FUNCTION TI AS LONG () SHARED STATIC INLINE
@@ -142,18 +205,16 @@ KERNAL_RDTIM EQU $FFDE
 	IF (TARGET & pet) == 0	; Use KERNAL RDTIM if not PET
 		jsr KERNAL_RDTIM
 		IF !FPUSH
-			sta R0
-			tya
 			pha
 			txa
 			pha
-			lda R0
+			tya
 			pha
 		ELSE
 			sty R0
-			stx R1
+      stx R1
 			ldx R0
-			ldy R1 
+      ldy R1
 		ENDIF
 	ELSE					; Read Jiffy on PET
 		IF !USEIRQ
@@ -179,15 +240,21 @@ KERNAL_RDTIM EQU $FFDE
 	; SYS Command
 	; Use SYS 1 for fast call, SYS 0 for regular call
 	MAC sys ; @pull
+	; The program may run from ROM, so the operand of the JSR
+	; can't be patched. Call through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .jsr + 2
+	sta R0 + 1
 	pla
-	sta .jsr + 1
+	sta R0
 	ELSE
-	sta .jsr + 1
-	sty .jsr + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
+	jmp .go
+.jsr
+	jmp (R0)
+.go
 	IF {1} == 0
 	lda SPREG
 	pha
@@ -196,8 +263,7 @@ KERNAL_RDTIM EQU $FFDE
 	ldy SYREG
 	plp
 	ENDIF
-.jsr	
-	jsr $FFFF
+	jsr .jsr
 	IF {1} == 0
 	php
 	sta SAREG
@@ -234,21 +300,24 @@ KERNAL_RDTIM EQU $FFDE
 	MAC wait ; @pull
 .MASK EQU R2
 .TRIG EQU R3
+	; The program may run from ROM, so the operand of the LDA
+	; can't be patched. Read through a ZP pointer instead.
 	IF !FPULL
 	pla
-	sta .loop + 2
+	sta R0 + 1
 	pla
-	sta .loop + 1
+	sta R0
 	ELSE
-	sta .loop + 1
-	sty .loop + 2
+	sta R0
+	sty R0 + 1
 	ENDIF
 	pla
 	sta .MASK
 	pla
 	sta .TRIG
+	ldy #0
 .loop
-	lda.w $0000
+	lda (R0),y
 	eor .TRIG
 	and .MASK
 	beq .loop

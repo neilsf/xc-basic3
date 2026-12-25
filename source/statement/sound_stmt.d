@@ -1,6 +1,6 @@
 module statement.sound_stmt;
 
-import std.string, std.conv;
+import std.string, std.conv, std.format, std.uni;
 
 import pegged.grammar;
 
@@ -45,6 +45,10 @@ class Voice_stmt : Statement
             {
                 compiler.displayError("Voice number must be greater than 0");
             }
+            if (target == "nes" && cVoiceNo > 4)
+            {
+                compiler.displayError("Voice number must be between 1 and 4 on target nes");
+            }
             if (target == "x16")
             {
                 evalExpression(e);
@@ -71,6 +75,10 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdFilterOnOff":
+                if (target == "nes")
+                {
+                    compiler.displayError("VOICE FILTER not available for target nes");
+                }
                 uint realVoiceNo = cVoiceNo % 3;
                 if (realVoiceNo == 0)
                 {
@@ -82,20 +90,35 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdADSR":
-                if (node.children[0].children.length != 4)
+				const string cmdName = node.matches[0].toUpper();
+				if (cmdName == "ADSR")
+				{
+					compiler.displayWarning(
+						"ADSR is deprecated and will be removed in a future version. Use ENVELOPE instead."
+					);
+				}
+				ulong expParams = target == "nes" ? 1 : 4;
+				ulong gotParams = node.children[0].children.length;
+                if (gotParams != expParams)
                 {
-                    compiler.displayError("VOICE ADSR expects exactly 4 parameters, got " ~ to!string(
-                            node.children[0].children.length));
+                    compiler.displayError(
+						format(
+							"%s expects exactly %s parameter(s), got %s",
+							cmdName,
+							expParams,
+							gotParams
+						)
+					);
                 }
                 Expression val;
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < gotParams; i++)
                 {
                     val = new Expression(node.children[0].children[i], compiler);
                     val.setExpectedType(compiler.getTypes().get(Type.UINT8));
                     val.eval();
                     appendCode(val.toString());
                 }
-                appendCode("    voice_adsr " ~ voiceNo ~ "\n");
+                appendCode("    voice_envelope " ~ voiceNo ~ "\n");
                 break;
 
             case "XCBASIC.VoiceSubCmdTone":
@@ -111,8 +134,12 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdPulse":
+                if (target == "nes" && cVoiceNo > 2)
+                {
+                    compiler.displayError("VOICE PULSE is only available for voices 1 and 2 on target nes");
+                }
                 Expression pulse = new Expression(node.children[0], compiler);
-                immutable string expT = target == "x16" ? Type.UINT8 : Type.UINT16;
+                immutable string expT = (target == "x16" || target == "nes") ? Type.UINT8 : Type.UINT16;
                 pulse.setExpectedType(compiler.getTypes().get(expT));
                 pulse.eval();
                 appendCode(pulse.toString());
@@ -128,9 +155,53 @@ class Voice_stmt : Statement
                 break;
 
             case "XCBASIC.VoiceSubCmdWave":
+                if (target == "nes")
+                {
+                    compiler.displayError("VOICE WAVE not available for target nes");
+                }
                 immutable string wave = toUpper(node.matches[1]);
                 appendCode("    voice_wave " ~ voiceNo ~ "," ~ wave ~ "\n");
                 break;
+                
+            case "XCBASIC.VoiceSubCmdDuration":
+				if (target != "nes")
+				{
+					compiler.displayError(format("DURATION not supported on %s", target));
+				}
+				Expression duration = new Expression(node.children[0], compiler);
+                duration.setExpectedType(compiler.getTypes().get(Type.UINT8));
+                duration.eval();
+                appendCode(duration.toString());
+                appendCode("    voice_duration " ~ voiceNo ~ "\n");
+                break;
+                
+            case "XCBASIC.VoiceSubCmdSweep":
+				if (target != "nes")
+				{
+					compiler.displayError(format("SWEEP not supported on %s", target));
+				}
+				if (cVoiceNo > 2)
+				{
+					compiler.displayError("VOICE SWEEP is only available for voices 1 and 2");
+				}
+				immutable string upOrDown = toUpper(node.matches[1]);
+				ulong gotParams = node.children[0].children.length;
+                if (gotParams != 2)
+                {
+                    compiler.displayError(
+						format("SWEEP expects exactly 2 parameters, got %s", gotParams)
+					);
+                }
+                Expression val;
+                for (int i = 0; i < gotParams; i++)
+                {
+                    val = new Expression(node.children[0].children[i], compiler);
+                    val.setExpectedType(compiler.getTypes().get(Type.UINT8));
+                    val.eval();
+                    appendCode(val.toString());
+                }
+                appendCode(format("    voice_sweep \"%s\", %s\n", upOrDown, voiceNo));
+				break;
             }
         }
         appendCode("    savevoice\n");
@@ -139,6 +210,7 @@ class Voice_stmt : Statement
 
 class Filter_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sound_stmtCtor;
 
     void process()
@@ -197,6 +269,7 @@ class Filter_stmt : Statement
 
 class Volume_stmt : Statement
 {
+    mixin NotOnNes;
     mixin Sound_stmtCtor;
 
     void process()

@@ -117,13 +117,13 @@ string asciiToHex(
     ubyte[] bytes;
     if (asciiMode)
     {
-        bytes = cast(ubyte[])(unescapeString(asciiString, escapeSequencesASCII));
+        bytes = unescapeString(asciiString, escapeSequencesASCII, c => c);
     }
     else
     {
-        bytes = asciiToPetsciiBytes(unescapeString(asciiString, escapeSequencesPETSCII));
+        bytes = unescapeString(asciiString, escapeSequencesPETSCII, c => petscii[c]);
     }
-    
+
 
     if (forcedLength > 0)
     {
@@ -163,10 +163,17 @@ string asciiToHex(
     return hex;
 }
 
-private string unescapeString(string str, ubyte[string] escapeSequences)
+/**
+ * Expands escape sequences and converts literal characters.
+ */
+private ubyte[] unescapeString(
+    string str,
+    ubyte[string] escapeSequences,
+    ubyte delegate(ubyte) mapLiteral
+)
 {
     bool inEscapeSequence = false;
-    string unescapedStr = "";
+    ubyte[] unescaped;
     string accu = "";
     for (int i = 0; i < str.length; i++)
     {
@@ -178,14 +185,16 @@ private string unescapeString(string str, ubyte[string] escapeSequences)
                 inEscapeSequence = false;
                 if (isNumeric(accu))
                 {
-                    accu = to!string(cast(char) to!ubyte(accu));
+                    unescaped ~= to!ubyte(accu);
                 }
                 else
                 {
                     ubyte* replaced = toUpper(accu) in escapeSequences;
-                    accu = (replaced !is null) ? to!string(cast(char)*replaced) : "";
+                    if (replaced !is null)
+                    {
+                        unescaped ~= *replaced;
+                    }
                 }
-                unescapedStr ~= accu;
                 accu = "";
             }
             else
@@ -202,54 +211,57 @@ private string unescapeString(string str, ubyte[string] escapeSequences)
             }
             else
             {
-                unescapedStr ~= curChar;
+                unescaped ~= mapLiteral(cast(ubyte) curChar);
             }
-            
         }
     }
-    return unescapedStr;
-}
-
-private ubyte[] asciiToPetsciiBytes(string asciiString)
-{
-    return (cast(const(ubyte)[]) asciiString).map!(c => petscii[c]).array;
+    return unescaped;
 }
 
 unittest
 {
     import fluent.asserts;
 
+    ubyte delegate(ubyte) identity = c => c;
+    ubyte delegate(ubyte) toPetscii = c => petscii[c];
+
     // unescapeString: plain text is passed through unchanged
-    Assert.equal(unescapeString("HELLO", escapeSequencesPETSCII), "HELLO");
+    Assert.equal(unescapeString("HELLO", escapeSequencesPETSCII, identity), cast(ubyte[]) "HELLO");
 
     // unescapeString: named escape sequence is replaced with its byte value
-    Assert.equal(unescapeString("{CLR}", escapeSequencesPETSCII), "\x93");
-    Assert.equal(unescapeString("{HOME}", escapeSequencesPETSCII), "\x13");
+    Assert.equal(unescapeString("{CLR}", escapeSequencesPETSCII, identity), [0x93]);
+    Assert.equal(unescapeString("{HOME}", escapeSequencesPETSCII, identity), [0x13]);
 
     // unescapeString: escape sequence lookup is case-insensitive
-    Assert.equal(unescapeString("{clr}", escapeSequencesPETSCII), "\x93");
+    Assert.equal(unescapeString("{clr}", escapeSequencesPETSCII, identity), [0x93]);
 
     // unescapeString: numeric escape sequence is converted to the raw byte
-    Assert.equal(unescapeString("{65}", escapeSequencesPETSCII), "A");
-    Assert.equal(unescapeString("{0}", escapeSequencesPETSCII), "\x00");
+    Assert.equal(unescapeString("{65}", escapeSequencesPETSCII, identity), [0x41]);
+    Assert.equal(unescapeString("{0}", escapeSequencesPETSCII, identity), [0x00]);
 
     // unescapeString: unknown escape sequence is dropped, leaving an empty replacement
-    Assert.equal(unescapeString("{UNKNOWN}", escapeSequencesPETSCII), "");
+    Assert.equal(unescapeString("{UNKNOWN}", escapeSequencesPETSCII, identity), cast(ubyte[]) []);
 
     // unescapeString: escape sequences mixed in with plain text
-    Assert.equal(unescapeString("A{CLR}B", escapeSequencesPETSCII), "A\x93B");
+    Assert.equal(unescapeString("A{CLR}B", escapeSequencesPETSCII, identity), [0x41, 0x93, 0x42]);
 
     // unescapeString: ASCII escape sequence table is used when specified
-    Assert.equal(unescapeString("{QUOTE}", escapeSequencesASCII), "\"");
-    Assert.equal(unescapeString("{DEL}", escapeSequencesASCII), "\x7f");
+    Assert.equal(unescapeString("{QUOTE}", escapeSequencesASCII, identity), [0x22]);
+    Assert.equal(unescapeString("{DEL}", escapeSequencesASCII, identity), [0x7f]);
 
-    // asciiToPetsciiBytes: uppercase ASCII letters map to PETSCII screen codes
-    Assert.equal(asciiToPetsciiBytes("A"), [0xc1]);
-    Assert.equal(asciiToPetsciiBytes("ABC"), [0xc1, 0xc2, 0xc3]);
+    // unescapeString: literal characters are mapped, escape bytes are not
+    Assert.equal(unescapeString("A", escapeSequencesPETSCII, toPetscii), [0xc1]);
+    Assert.equal(unescapeString("ABC", escapeSequencesPETSCII, toPetscii), [0xc1, 0xc2, 0xc3]);
+    Assert.equal(unescapeString("0 ", escapeSequencesPETSCII, toPetscii), [0x30, 0x20]);
+    Assert.equal(unescapeString("\n", escapeSequencesPETSCII, toPetscii), [0x0d]);
 
-    // asciiToPetsciiBytes: digits and space map to themselves
-    Assert.equal(asciiToPetsciiBytes("0"), [0x30]);
-    Assert.equal(asciiToPetsciiBytes(" "), [0x20]);
+    // Regression (#314): escapes producing 0x0d, 0x11, 0x14 must not be remapped
+    Assert.equal(unescapeString("{CR}", escapeSequencesPETSCII, toPetscii), [0x0d]);
+    Assert.equal(unescapeString("{13}", escapeSequencesPETSCII, toPetscii), [0x0d]);
+    Assert.equal(unescapeString("{DOWN}", escapeSequencesPETSCII, toPetscii), [0x11]);
+    Assert.equal(unescapeString("{17}", escapeSequencesPETSCII, toPetscii), [0x11]);
+    Assert.equal(unescapeString("{DELETE}", escapeSequencesPETSCII, toPetscii), [0x14]);
+    Assert.equal(unescapeString("{20}", escapeSequencesPETSCII, toPetscii), [0x14]);
 
     // asciiToHex: simple string produces a HEX literal with a byte-count prefix
     bool truncated;
@@ -280,4 +292,8 @@ unittest
     hex = asciiToHex("A{CLR}B", 0, truncated, finalLength);
     Assert.equal(hex, "HEX 03 C1 93 C2 ");
     Assert.equal(finalLength, 3);
+
+    // asciiToHex (#314): control code escapes survive PETSCII conversion
+    hex = asciiToHex("a{CR}b{DOWN}c{DELETE}", 0, truncated, finalLength);
+    Assert.equal(hex, "HEX 06 41 0D 42 11 43 14 ");
 }

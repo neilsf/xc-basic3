@@ -7,6 +7,7 @@ import language.statement, language.expression;
 
 class Save_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

@@ -97,33 +97,8 @@ FILTLOW	  EQU %00010000
 FILTBAND  EQU %00100000
 FILTHIGH  EQU %01000000
 
-VOICE1WF   DC.B 0
-VOICE2WF   DC.B 0
-VOICE3WF   DC.B 0
-VOICE4WF   DC.B 0
-VOICE5WF   DC.B 0
-VOICE6WF   DC.B 0
-VOICE7WF   DC.B 0
-VOICE8WF   DC.B 0
-VOICE9WF   DC.B 0
-VOICE10WF  DC.B 0
-VOICE11WF  DC.B 0
-VOICE12WF  DC.B 0
-
-FILTRRSHAD1 DC.B 0
-FMVOLSHAD1  DC.B 0
-FILTRRSHAD2 DC.B 0
-FMVOLSHAD2  DC.B 0
-FILTRRSHAD3 DC.B 0
-FMVOLSHAD3  DC.B 0
-FILTRRSHAD4 DC.B 0
-FMVOLSHAD4  DC.B 0
-
-	MAC loadvoice
-	ENDM
-
-	MAC savevoice
-	ENDM
+; (The shadow registers VOICE1WF - VOICE12WF and FILTRRSHAD1 - FMVOLSHAD4
+; are in RAM, see libvars.asm)
 
 	MAC loadvoice
 	ENDM
@@ -157,16 +132,16 @@ FMVOLSHAD4  DC.B 0
 	ENDIF	
 	ENDM
 	
-	; e.g voice_wave 1,SAW
-	; e.g voice_wave 2,PULSE
-	MAC voice_wave
-	lda VOICE{1}WF
-	and #%00001111
-    ora #WAVE{2}
-	sta VOICE{1}WF
-	sta V{1}CTRL
-	ENDM
-	
+  ; e.g voice_wave 1,SAW
+  ; e.g voice_wave 2,PULSE
+  MAC voice_wave
+  lda VOICE{1}WF
+  and #%00001111
+  ora #WAVE{2}
+  sta VOICE{1}WF
+  sta V{1}CTRL
+  ENDM
+  
 	MAC voice_pulse ; @pull
 .REG EQU V{1}PULS
 	IF !FPULL
@@ -181,7 +156,7 @@ FMVOLSHAD4  DC.B 0
 	ENDM
 	
 	; Push order: A D S R
-	MAC voice_adsr ; @pull
+	MAC voice_envelope ; @pull
 	IF !FPULL
 	pla ; R
 	ENDIF	
@@ -281,7 +256,7 @@ FMVOLSHAD4  DC.B 0
 	sta V1FREQ,x
 	dex
 	bpl .l1
-    ldx #19
+  ldx #19
 .l2
 	sta VOICE1WF,x
 	dex
@@ -297,7 +272,7 @@ FMVOLSHAD4  DC.B 0
 	ENDM
 
 	MAC voice_volume ; @pull
-	IF !FPULL
+    IF !FPULL
         pla
     ENDIF
 	ENDM

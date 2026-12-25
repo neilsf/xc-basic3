@@ -4,6 +4,7 @@ import language.statement, language.expression;
 
 import compiler.compiler, compiler.type, compiler.variable, compiler.codeblock;
 import pegged.grammar;
+import statement.select_stmt;
 
 import std.uni, std.conv, std.array;
 
@@ -109,6 +110,7 @@ class Cont_stmt : Statement
             compiler.displayError("CONTINUE without DO or FOR");
         }
 
+        appendCode(Select_stmt.discardOpenSelectors(compiler, block));
         appendCode("    jmp _CO_" ~ to!string(block.getId()) ~ "\n");
     }
 }
@@ -128,6 +130,7 @@ class Exit_do_stmt : Statement
             compiler.displayError("EXIT DO without DO");
         }
 
+        appendCode(Select_stmt.discardOpenSelectors(compiler, block));
         appendCode("    jmp _ED_" ~ to!string(block.getId()) ~ "\n");
     }
 }

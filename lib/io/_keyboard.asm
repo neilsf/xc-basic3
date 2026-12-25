@@ -33,26 +33,40 @@ IO_KEYR		EQU $E812
     MAC input
     import I_IO_INPUT
     jsr IO_INPUT
-    lda #<STRING_BUFFER1
-    sta R0
-    lda #>STRING_BUFFER1
-    sta R0 + 1
-    lda STRING_BUFFER1
     import I_STRMOV
     jsr STRMOV
     ENDM
     
+    ; Reads a line into the free part of the string stack
+    ; (nothing is pushed yet), then prepares pushing it:
+    ; Returns the pointer in R0 and the length in A, as STRMOV needs.
+    ; Characters over the maximum string length (96) are discarded.
     IFCONST I_IO_INPUT_IMPORTED
 IO_INPUT SUBROUTINE
+	; R2 = max length = the smaller of 96 and the free space
+	ldx SP
+	dex
+	cpx #96
+	bcc .1
+	ldx #96
+.1
+	stx R2
 	ldy #0
 .loop
 	kerncall KERNAL_CHRIN
-	sta.wy STRING_BUFFER1 + 1
-    iny
 	cmp #$0d
+	beq .done
+	cpy R2
+	bcs .loop
+	iny
+	sta.wy STRING_WORKAREA,y
 	bne .loop
-    dey ; remove <CR> from end of input
-	sty STRING_BUFFER1
+.done
+	lda #<STRING_WORKAREA
+	sta R0
+	lda #>STRING_WORKAREA
+	sta R0 + 1
+	tya
 	rts
 	ENDIF
 	

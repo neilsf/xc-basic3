@@ -112,6 +112,27 @@ struct Stack
         return null;
     }
 
+    /**
+     * Returns all blocks of the given type that are nested inside block `until`
+     * (or all of them if `until` is null), innermost first.
+     */
+    CodeBlock[] enclosed(int type, CodeBlock until = null)
+    {
+        CodeBlock[] result;
+        foreach (CodeBlock block; retro(elements))
+        {
+            if (until !is null && block is until)
+            {
+                break;
+            }
+            if (block.getType() == type)
+            {
+                result ~= block;
+            }
+        }
+        return result;
+    }
+
     /** Returns wether the stack is empty */
     bool isEmpty()
     {

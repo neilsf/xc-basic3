@@ -316,6 +316,15 @@ I_BINREAD SUBROUTINE
 	; logical file no in A
 	IFCONST I_STRREAD_IMPORTED
 I_STRREAD SUBROUTINE
+	; R1 = max length = the smaller of 95 and the free space
+	; on the string stack, where the line is read before pushing it
+	ldx SP
+	dex
+	cpx #95
+	bcc .max
+	ldx #95
+.max
+	stx R1
 	ldx #0
 	stx R0 ; Quote off
 .loop
@@ -344,13 +353,18 @@ I_STRREAD SUBROUTINE
 	ldy R0
 	beq .over
 .2
-	sta [STRING_BUFFER1 + 1],x
+	sta [STRING_WORKAREA + 1],x
 	inx
-	cpx #95
-	bne .loop
+	cpx R1
+	bcc .loop
 .over	
-	stx STRING_BUFFER1
-	pstringvar STRING_BUFFER1
+	lda #<STRING_WORKAREA
+	sta R0
+	lda #>STRING_WORKAREA
+	sta R0 + 1
+	txa
+	import I_STRMOV
+	jsr STRMOV
 	rts
 	ENDIF
 	

@@ -33,8 +33,8 @@ IRQ_RASTER EQU 2
 IRQ_SYSTEM EQU 8
 IRQ_TIMER EQU 16
 
-    ; Store timeout value here
-IRQ_TIMER_LATCH HEX 00 00
+    ; (The timeout value, IRQ_TIMER_LATCH, and the handlers' addresses
+    ; are in RAM, see libvars.asm)
 
     MAC irqenable
 	sei
@@ -60,9 +60,9 @@ IRQ_TIMER_LATCH HEX 00 00
     
 	MAC onirqgosub
 	lda #<{2}
-	sta {1}_V + 1
+	sta {1}_VEC
 	lda #>{2}
-	sta {1}_V + 2
+	sta {1}_VEC + 1
 	IF {1} == IRQ_RASTER
 	pla ; raster line high byte
 	beq .clear
@@ -125,8 +125,7 @@ XCBIRQ SUBROUTINE
     beq .timer
     ; Raster interrupt
     phsr
-IRQ_RASTER_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_RASTER_V
 	plsr
     lda #IRQ_RASTER
     jmp .q
@@ -137,8 +136,7 @@ IRQ_RASTER_V
     beq .system
     ; Timer interrupt
     phsr
-IRQ_TIMER_V
-	jsr $FFFF ; To be modified by application
+	jsr IRQ_TIMER_V
 	plsr
     lda IRQ_TIMER_LATCH
     sta TED_TIMER2
@@ -158,5 +156,12 @@ IRQ_TIMER_V
     ora TED_IRQST
     sta TED_IRQST
     jmp $FCBE
+
+	; The IRQ handler's address is stored in RAM, and this is
+	; the ROM-safe way to call it
+IRQ_RASTER_V
+	jmp (IRQ_RASTER_VEC)
+IRQ_TIMER_V
+	jmp (IRQ_TIMER_VEC)
     
     ENDIF

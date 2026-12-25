@@ -7,6 +7,7 @@ import language.statement, language.expression;
 
 class Open_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

@@ -64,8 +64,12 @@ class On_stmt : Statement
         case "timer":
         case "raster":
         case "vblank":
+            if (target == "nes")
+            {
+                compiler.displayError("ON " ~ toUpper(m1) ~ " is not available for target nes");
+            }
             int nodeIndex = 0;
-            if (!canFind(["sprite", "background", "vblank"], toLower(m1)))
+            if (canFind(["sprite", "background", "vblank"], toLower(m1)))
             {
                 if (args[nodeIndex].name == "XCBASIC.Expression")
                 {

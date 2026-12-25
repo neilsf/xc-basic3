@@ -4,6 +4,7 @@ import pegged.grammar;
 
 import language.statement;
 import compiler.compiler;
+import statement.select_stmt;
 
 class Exitfun_stmt : Statement
 {
@@ -21,6 +22,7 @@ class Exitfun_stmt : Statement
             compiler.displayError("Not in function");
         }
 
+        appendCode(Select_stmt.discardOpenSelectors(compiler));
         appendCode("    rts\n");
     }
 }

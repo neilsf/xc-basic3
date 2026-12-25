@@ -18,7 +18,7 @@ import compiler.compiler, compiler.library, compiler.sourcefile;
 import globals, optimizer;
 
 // Program version
-const string APP_VERSION = "v3.2.0";
+const string APP_VERSION = "v3.3.0";
 
 /** Possible target options */
 const string[] targetOpts = [
@@ -26,6 +26,8 @@ const string[] targetOpts = [
     "vic20", // Commodore VIC-20 (unexpanded)
     "vic20_3k", // Commodore VIC-20 with 3k RAM expansion
     "vic20_8k", // Commodore VIC-20 with 8k RAM expansion
+    "vic20_16k", // Commodore VIC-20 with 16k RAM expansion
+    "vic20_24k", // Commodore VIC-20 with 24k RAM expansion
     "cplus4", // Commodore Plus/4
     "c16", // Commodore-16,
     "c128", // Commodore-128
@@ -37,7 +39,8 @@ const string[] targetOpts = [
     "pet4032", // Commodore PET4000 series (32k RAM)
     "pet8032", // Commodore PET8000 series
     "x16", // Commander X16
-    "mega65" // MEGA65
+    "mega65", // MEGA65,
+    "nes" // Nintendo Entertainment System
 ];
 
 // Command line options
@@ -72,7 +75,9 @@ void main(string[] args)
                 "max-address|m", &topAddress, "dasm|d", &dasm, "symbol|s",
                 &symbolfile, "list|l", &listfile, "optimize|p",
                 &optimize, "keep-imcode|k", &keepImCode, "verbosity|v",
-                &verbosity, "inline-data|i", &inlineData, "zerofill-vars|z", &zerofillVars);
+                &verbosity, "inline-data|i", &inlineData, "zerofill-vars|z", &zerofillVars,
+                "nes-rom|r", &nesRomSize, "nes-ram|a", &nesRamSize,
+                "nes-charrom|c", &nesCharRomFile);
     }
     catch (Exception e)
     {
@@ -86,6 +91,22 @@ void main(string[] args)
     }
 
     validateOptions(args);
+    
+    if (target == "nes")
+    {
+        if (startAddress != -1)
+        {
+            stderr.writeln("WARNING: The start address option is ignored for the NES target, "
+                    ~ "the start address depends on the ROM size (--nes-rom).");
+        }
+		basicLoader = false;
+	}
+    else if (nesRomSize != 16 || nesRamSize != 0 || nesCharRomFile != "")
+    {
+        stderr.writeln("WARNING: The --nes-rom, --nes-ram and --nes-charrom options only have an effect "
+                ~ "for the NES target.");
+    }
+    
     setStartAddress();
     setEndAddress();
 
@@ -97,7 +118,8 @@ void main(string[] args)
     }
     else
     {
-        outName = to!string(fileName.withExtension("prg"));
+		const string ext = target == "nes" ? "nes" : "prg";
+        outName = to!string(fileName.withExtension(ext));
         if (verbosity >= VERBOSITY_NOTICE)
         {
             stdout.writeln("** NOTICE ** Output file not specified, defaulting to " ~ outName);
@@ -149,12 +171,10 @@ void main(string[] args)
 
     outfile.close();
 
-    string[] dasmArgs = [dasm, asmFilename, "-o" ~  escapeShellFileName(outName), "-s" ~ escapeShellFileName(tmpSymbolfile)];
-    if (listfile != "")
-    {
-        dasmArgs ~= "-l" ~ escapeShellFileName(listfile);
-    }
-
+    string[] dasmArgs = [dasm, asmFilename, "-o" ~ outName, "-s" ~ tmpSymbolfile];
+    if (listfile != "") dasmArgs ~= "-l" ~ listfile;
+    if (target == "nes") dasmArgs ~= "-f3";
+	
     auto dasmCmd = execute(dasmArgs);
 
     if (!keepImCode)
@@ -184,12 +204,35 @@ void main(string[] args)
                 "** ERROR ** There has been an error while trying to execute DASM, please see the message below.");
         stderr.writeln("Tried to execute: " ~ dasmArgs.join(" "));
         stderr.writeln(dasmCmd.output);
+        if (target == "nes" && dasmCmd.output.canFind("Origin Reverse-indexed"))
+        {
+            stderr.writeln("The program, the library and the data don't fit in the NES PRG-ROM. "
+                    ~ "Reduce the size of the program or use the --nes-rom=32 option.");
+        }
         stderr.writeln("Please submit this bug to https://github.com/neilsf/xc-basic3/issues");
         exit(1);
     }
     else
     {
-        if (verbosity == VERBOSITY_INFO)
+        if (target == "nes" && nesChrBanks > 0)
+        {
+            const string tmpName = outName ~ "~";
+            try
+            {
+                concatenateFiles(outName, nesCharRomFile, tmpName, NES_CHR_BANK_SIZE);
+                rename(tmpName, outName);
+            }
+            catch (Exception e)
+            {
+                stderr.writeln("Error appending Char ROM file: ", e.msg);
+                if (exists(tmpName))
+                {
+                    remove(tmpName);
+                }
+                exit(1);
+            }
+        }
+		if (verbosity == VERBOSITY_INFO)
         {
             displayInformation(tmpSymbolfile);
         }
@@ -226,6 +269,44 @@ private void validateOptions(string[] args)
         stderr.writeln("Invalid max address: " ~ to!string(topAddress));
         exit(1);
     }
+    
+    if (zerofillVars && target == "nes")
+    {
+		stderr.writeln("The -z (--zerofill-vars) option is not available for the NES target");
+        exit(1);
+	}
+	
+	if (!canFind([16, 32], nesRomSize))
+	{
+		stderr.writeln("Invalid value for NES ROM size (must be 16 or 32)");
+        exit(1);
+	}
+	
+	if (!canFind([0, 1, 2, 4, 8], nesRamSize))
+	{
+		stderr.writeln("Invalid value for NES RAM size (must be 1, 2, 4 or 8, or omit the option for no extra RAM)");
+        exit(1);
+	}
+	
+	if (nesCharRomFile != "" && !exists(nesCharRomFile))
+	{
+		stderr.writeln("NES Char ROM file not found: " ~ nesCharRomFile);
+        exit(1);
+	}
+
+	if (target == "nes" && nesCharRomFile != "")
+	{
+		// Mapper 0 supports a single 8 KB CHR-ROM bank. Smaller files are padded to that size.
+		const ulong chrSize = getSize(nesCharRomFile);
+		if (chrSize > NES_CHR_BANK_SIZE)
+		{
+			stderr.writeln("NES Char ROM file is too large (" ~ to!string(chrSize)
+				~ " bytes, the maximum is " ~ to!string(NES_CHR_BANK_SIZE) ~ ")");
+			exit(1);
+		}
+		// An empty file is the same as having no CHR-ROM at all (CHR-RAM)
+		nesChrBanks = chrSize > 0 ? 1 : 0;
+	}
 }
 
 /**
@@ -243,7 +324,7 @@ Options:
                     Defaults to "c64".
 
    -b
-  --basic-loader=   Include a BASIC loader. Turned on by default (true).
+  --basic-loader=   Include a BASIC loader. Turned on by default (true) - except for NES target.
 
    -o
   --start-address=  Change the default start address. Please provide a decimal number. Has no effect if
@@ -278,7 +359,16 @@ Options:
    -z
   --zerofill-vars=  If set to true, the space for variables will be initialized with zeroes.
                     Makes the output larger. Defaults to false.
-
+   -r
+  --nes-rom=        NES cartridge ROM image size, in kilobytes (16 or 32).
+   
+   -a
+  --nes-ram=        Extra RAM added to NES cartridge image, in kilobytes (1, 2, 4 or 8).
+      
+   -c
+  --nes-charrom=    Char ROM file to attach to NES cartridge image (at most 8192 bytes,
+                    padded with zeroes to 8192). If omitted, the cartridge has CHR-RAM.
+  
    -h
   --help            Show this help
 `);
@@ -367,6 +457,13 @@ private void displayInformation(string tmpSymbolfile)
     stdout.writeln(separator);
     stdout.writeln("(*) Uninitialized segment.");
 
+    if (target == "nes" && symbols["vars_end"] > NES_VARS_LIMIT)
+    {
+        stdout.writeln("WARNING: The program has been successfully compiled, but its variables end at $"
+                ~ asHex(symbols["vars_end"] - 1) ~ ". They overlap the function and string stacks. "
+                ~ "NES variables must fit between $0300 and $" ~ asHex(NES_VARS_LIMIT - 1) ~ ".");
+    }
+
     if (symbols["vars_end"] >= topAddress)
     {
         stdout.writeln("WARNING: The program has been successfully compiled, but it can't fit between $" ~ asHex(
@@ -376,24 +473,34 @@ private void displayInformation(string tmpSymbolfile)
 }
 
 /**
- * Returns the family of computers the target belongs to
+ * Appends `file2` to `file1` and write the output to `output`.
+ * `file2` is padded with zeroes to `padTo` bytes, if it is shorter.
  */
-private string getTargetFamily(string target)
+private void concatenateFiles(string file1, string file2, string output, ulong padTo = 0)
 {
-    if (target[0 .. 3] == "pet")
+    auto outFile = File(output, "wb");
+    scope(exit) outFile.close();
+
+    ulong lastFileSize = 0;
+    foreach (name; [file1, file2])
     {
-        return "pet";
+        auto inFile = File(name, "rb");
+        ubyte[8192] buffer;
+        lastFileSize = 0;
+
+        while (true)
+        {
+            auto chunk = inFile.rawRead(buffer[]);
+            if (chunk.length == 0)
+                break;
+
+            outFile.rawWrite(chunk);
+            lastFileSize += chunk.length;
+        }
     }
-    else if (target[0 .. 3] == "vic")
+
+    if (lastFileSize < padTo)
     {
-        return "vic20";
-    }
-    else if (target == "c16" || target == "cplus4")
-    {
-        return "c264";
-    }
-    else
-    {
-        return target;
+        outFile.rawWrite(new ubyte[cast(size_t)(padTo - lastFileSize)]);
     }
 }

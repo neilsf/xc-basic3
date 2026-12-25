@@ -19,7 +19,7 @@ COLOR_RAM           EQU $0800
 	
     IF TARGET & vic20
 KERNAL_SCREEN_ADDR  EQU $0288
-      IF TARGET == vic20_8k
+      IF TARGET & vic20_8k
 COLOR_RAM EQU $9400
       ELSE
 COLOR_RAM EQU $9600
@@ -28,16 +28,6 @@ COLOR_RAM EQU $9600
 
 	IF TARGET & pet
 SCR_MEM_START  EQU $8000
-		IF TARGET == pet2001
-SCR_LN_PTR  EQU $E0
-CRS_COL		EQU $E2
-CRS_ROW		EQU $F5
-		ENDIF
-		IF TARGET > pet2001
-SCR_LN_PTR  EQU $C4
-CRS_COL		EQU $C6
-CRS_ROW		EQU $D8
-		ENDIF
 	ENDIF
 
 ; Various C-64 registers
@@ -48,6 +38,10 @@ CIA_DIRECTIONALR EQU $DD00
 TED_CRSR_LO		 EQU $FF0D
 TED_CRSR_HI		 EQU $FF0C
 
+TABWIDTH		 EQU 10
+
+; NES Nametable base address
+NAMETABLE_ADDR EQU $2000
 
 	; Print byte on stack as PETSCII string
 	MAC printbyte ; @pull
@@ -144,22 +138,25 @@ STDLIB_TAB SUBROUTINE
 	sec
 	kerncall KERNAL_PLOT
 	tya
-	ldy #$ff
-.1
-	iny
-	cmp.wy .tabs
-	bcs .1
-	cpy #3
-	bne .2
-	printnl
-	rts
-.2	lda.wy .tabs
+.loop
+	cmp #TABWIDTH
+	bcc .done 
+	sec
+	sbc #TABWIDTH
+	jmp .loop
+.done
+	sta R0
+	lda #TABWIDTH
+	sec
+	sbc R0
+	; Print A times SPC
 	tay
-	clc
-	kerncall KERNAL_PLOT
+	lda #$20
+.printspace
+	kerncall KERNAL_CHROUT
+	dey
+	bne .printspace
 	rts
-
-.tabs HEX 0A 14 1E 28 00
 	ENDIF
 
 ; print petscii string
@@ -257,21 +254,9 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
 	ENDIF
 	tax
 	pla
-	IF TARGET & pet
-		sta CRS_COL
-		stx CRS_ROW
-		txa
-		import I_CALC_SCRROWPTR
-		jsr CALC_SCRROWPTR
-		lda R0
-		sta SCR_LN_PTR
-		lda R0 + 1
-		sta SCR_LN_PTR + 1
-	ELSE
-		tay
-		clc
-		kerncall KERNAL_PLOT
-		ENDIF
+	tay
+	clc
+	kerncall KERNAL_PLOT
 	ENDM
 	
 	; DECLARE FUNCTION CSRLIN AS BYTE () SHARED STATIC INLINE
@@ -297,78 +282,146 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
 	; [Color,] Char, Col, Row pushed on stack
 	; {1} = 1 color was pushed
 	MAC charat ; @pull
-	IF !FPULL
-	pla
-	ENDIF
-	; Commander X16
-	IF TARGET == x16
-	  tay
-	  pla
-	  tax
-	  clc
-	  import I_VERA_SETADDR
-	  jsr VERA_SETADDR
-	  pla
-	  sta VERA_DATA0
-	  IF {1} == 1 ; Color was provided
+	  IF !FPULL
 	    pla
-	    sta VERA_DATA0
-	  ENDIF
-	; All other targets
-	ELSE  
-	  import I_CALC_SCRROWPTR
-	  jsr CALC_SCRROWPTR
-	  pla
-	  tay
-	  pla
-	  sta (R0),y
-	  IF {1} == 1 ; Color was provided
-		pla
-        ; Not MEGA65 and not PET
-		IF TARGET != mega65 && ((TARGET & pet) == 0)
-		  tax
-		  lda R0 + 1
-		  sec
-		  IF TARGET & c264
-			sbc #$0C
-		  ELSE
-			sbc KERNAL_SCREEN_ADDR
-		  ENDIF
-		  clc
-		  adc #>COLOR_RAM
-		  sta R0 + 1
-		  txa
-		  sta (R0),y
-	    ENDIF
-        ; MEGA65
-	    IF TARGET == mega65
-          tax
-          ; Store color ram base addr ($0001F800) + relative from screen
-          lda R0
-          sta R4
-          lda R0 + 1
-          clc
-          adc #$F0
-          sta R4 + 1
-          lda #$01
-          sta R4 + 2
-          lda #0
-          sta R4 + 3
-          tya
-          taz
-          txa
-          sta_indz R4
-        ENDIF
+    ENDIF
+    
+    IF TARGET == nes
+      import I_CALC_NAMETBLADDR
+      sta R2 + 1 ; Put nametable addr to R2 HB so that << 2 instead << 10
+      pla
+      sta R0
+      pla
+      tay
+      jsr CALC_NAMETBLADDR
+      
+      pla ; Char
+      
+      ldx PPUSTATUS           ; read PPU status to reset the high/low latch
+      ldx R0 + 1
+      stx PPUADDR             ; write the high byte of $2000 address
+      ldx R0
+      stx PPUADDR             ; write the low byte of $2000 address
+      sta PPUDATA
+    ENDIF
+  
+    ; Commander X16
+    IF TARGET == x16
+      tay
+      pla
+      tax
+      clc
+      import I_VERA_SETADDR
+      jsr VERA_SETADDR
+      pla
+      sta VERA_DATA0
+      IF {1} == 1 ; Color was provided
+        pla
+        sta VERA_DATA0
       ENDIF
-	ENDIF
+    ENDIF
+    
+    ; All other targets
+    IF TARGET != nes && TARGET != x16
+      import I_CALC_SCRROWPTR
+      jsr CALC_SCRROWPTR
+      pla
+      tay
+      pla
+      sta (R0),y
+      IF {1} == 1 ; Color was provided
+      pla
+          ; Not MEGA65 and not PET
+      IF TARGET != mega65 && ((TARGET & pet) == 0)
+        tax
+        lda R0 + 1
+        sec
+        IF TARGET & c264
+        sbc #$0C
+        ELSE
+        sbc KERNAL_SCREEN_ADDR
+        ENDIF
+        clc
+        adc #>COLOR_RAM
+        sta R0 + 1
+        txa
+        sta (R0),y
+        ENDIF
+        ; MEGA65
+        IF TARGET == mega65
+            tax
+            ; Store color ram base addr ($0001F800) + relative from screen
+            lda R0
+            sta R4
+            lda R0 + 1
+            clc
+            adc #$F0
+            sta R4 + 1
+            lda #$01
+            sta R4 + 2
+            lda #0
+            sta R4 + 3
+            tya
+            taz
+            txa
+            sta_indz R4
+          ENDIF
+        ENDIF
+    ENDIF
+
 	ENDM
 	
 	; [Color,] Col, Row pushed on stack
 	; String on string stack
 	MAC textat ; @pull
-	IF !FPULL
-	pla
-	ENDIF
+    IF !FPULL
+      pla
+    ENDIF
+    
+    IF TARGET == nes
+      import I_CALC_NAMETBLADDR
+      sta R2 + 1 ; Put nametable addr to R2 HB so that << 2 instead << 10
+      pla
+      sta R0 ; Row
+      pla    ; Col
+      tay
+      jsr CALC_NAMETBLADDR
+      ; Set address increment to 1
+      lda PPUCTRL_SHADOW
+      and #%11111011
+      sta PPUCTRL_SHADOW
+      sta PPUCTRL
+      ldy SP
+      iny
+      lda STRING_WORKAREA,y ; string length
+      beq .l1q
+      sta R2
+      clc
+      adc SP
+      adc #1
+      sta R2
+      
+      ldx PPUSTATUS
+      ldx R0 + 1
+      stx PPUADDR
+      ldx R0
+      stx PPUADDR
+      iny
+.l1
+      lda STRING_WORKAREA,y
+      sec
+      sbc #$20  ; Convert ASCII to screen code
+      sta PPUDATA
+      iny
+      beq .l1q
+      cpy R2
+      bcc .l1
+      beq .l1
+.l1q
+      import I_STRSCRATCH
+      jsr STRSCRATCH
+    ENDIF
+  
 	; Commander X16
 	IF TARGET == x16
 	  tay
@@ -399,8 +452,10 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
 	    jmp .loop
 .q
 	  ENDIF
-    ; All other targets
-	ELSE
+	ENDIF
+  
+  ; All other targets
+  IF TARGET != nes && TARGET != x16
 	import I_CALC_SCRROWPTR
 	jsr CALC_SCRROWPTR
 	pla
@@ -460,6 +515,34 @@ STDLIB_PRINT_DECIMAL SUBROUTINE
     ENDIF
 	ENDM
 	
+  ; (NES) Calculates a nametable pointer for a screen position
+  ; Nametable no in R3
+  ; Row number in R0
+  ; Col number in Y
+  ; Outputs pointer in R0
+  IFCONST I_CALC_NAMETBLADDR_IMPORTED
+CALC_NAMETBLADDR SUBROUTINE
+    lda #$00
+    sta R0 + 1
+    REPEAT 5  ; R0 *= 32
+      asl R0
+      rol R0 + 1
+    REPEND
+    REPEAT 2  ; R2 *= 1024
+      asl R2 + 1
+    REPEND
+    tya ; Col
+    clc
+    adc R0
+    adc #<NAMETABLE_ADDR
+    sta R0
+    lda R0 + 1
+    adc #>NAMETABLE_ADDR
+    adc R3
+    sta R0 + 1
+    rts
+  ENDIF
+  
 	; Calculates a pointer to screen row
 	; Row number in A
 	; Outputs pointer in R0
@@ -512,7 +595,7 @@ CALC_SCRROWPTR SUBROUTINE
 		sta R0
 		lda #$00
 		adc R0 + 1
-		IF TARGET == pet8032 || TARGET = mega65 || TARGET == x16; 80-column machines
+		IF TARGET == pet8032 || TARGET == mega65 || TARGET == x16; 80-column machines
 		sta R0 + 1
 		asl R0
 		rol R0 + 1
@@ -537,42 +620,45 @@ CALC_SCRROWPTR SUBROUTINE
 			
 	; Set Video Matrix Base Address
 	MAC screen ; @pull
-	IF !FPULL
-	pla
-	ENDIF
+    IF !FPULL
+      pla
+    ENDIF
+    
     IF TARGET == x16
-    clc
-    jsr KERNAL_SCREENMODE
+      clc
+      jsr KERNAL_SCREENMODE
     ENDIF
+    
     IF TARGET == c64 || TARGET == c128
-	asl
-	asl
-	sta KERNAL_SCREEN_ADDR
-	pha
-	lda CIA_DIRECTIONALR
-	and #%00000011
-	eor #%00000011
-	REPEAT 6
-	asl
-	REPEND
-	adc KERNAL_SCREEN_ADDR
-	sta KERNAL_SCREEN_ADDR
-	pla
-	asl
-	asl
-	sta R0
-	lda VICII_MEMCONTROL
-	and #%00001111
-	ora R0
-	sta VICII_MEMCONTROL
-    IF TARGET == c64
-	import I_RESET_SCRVECTORS
-	jsr RESET_SCRVECTORS
-	ELSE
-    jsr $CA24
-    jsr KERNAL_HOME
+      asl
+      asl
+      sta KERNAL_SCREEN_ADDR
+      pha
+      lda CIA_DIRECTIONALR
+      and #%00000011
+      eor #%00000011
+      REPEAT 6
+        asl
+      REPEND
+      adc KERNAL_SCREEN_ADDR
+      sta KERNAL_SCREEN_ADDR
+      pla
+      asl
+      asl
+      sta R0
+      lda VICII_MEMCONTROL
+      and #%00001111
+      ora R0
+      sta VICII_MEMCONTROL
+        IF TARGET == c64
+          import I_RESET_SCRVECTORS
+          jsr RESET_SCRVECTORS
+        ELSE
+          jsr $CA24
+          jsr KERNAL_HOME
+        ENDIF
     ENDIF
-    ENDIF
+    
 	ENDM
 	
 	IFCONST I_RESET_SCRVECTORS_IMPORTED

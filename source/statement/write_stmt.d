@@ -12,6 +12,7 @@ import compiler.compiler, compiler.type;
 /** Compiles a WRITE# statement */
 class Write_stmt : Statement
 {
+    mixin NotOnNes;
     /** Class constructor */
     this(ParseTree node, Compiler compiler)
     {

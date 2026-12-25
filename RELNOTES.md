@@ -1,4 +1,73 @@
-# Unreleased
+# Version 3.3.0
+
+## New features
+
+- **Nintendo Entertainment System (NES) target.** Use `-t nes` to compile BASIC source into a
+  ready-to-run iNES 2.0 cartridge image (`.nes`, mapper 0/NROM). See `docs/nes-tutorial.dokuwiki`
+  and `examples/nes_announcement` to get started.
+  - New NES-specific command line options: `-r`/`--nes-rom` (16 or 32 KB PRG-ROM),
+    `-a`/`--nes-ram` (extra cartridge RAM at `$6000`) and `-c`/`--nes-charrom` (CHR file with
+    the tile graphics; without it the cartridge gets 8 KB of CHR-RAM).
+  - New `nes.bas` library for the PPU and memory: `VBLANK_NMI_ENABLE`, `WAIT_FRAME`,
+    `BG_ENABLE`, `BG_SET_PATTERNTBL`, `SPRITES_ENABLE`, `SPRITES_SET_PATTERNTBL`,
+    `SPRITES_SET_DBLHEIGHT`, `COLOR_FILTER`, `GREYSCALE_ENABLE`, `LOAD_PALETTE`, `MEMCPYMV`,
+    `VMEMSET`, and the buffered `DRAW_ROW` and `DRAW_COL` for safe nametable updates during vblank.
+  - `OPTION SCROLLDIRECTION = "vertical"` selects the nametable mirroring for vertical scrolling.
+  - Supported statements and functions: `TEXTAT`, `CHARAT`, `CHARSET`, `HSCROLL`, `VSCROLL`,
+    `SPRITE` (`SHAPE`, `AT`, `COLOR`, `XYFLIP`, `UNDER BACKGROUND`, `ON BACKGROUND`),
+    `SPRITEHITBG()` for sprite 0, `JOY()` for both joypads, and `SOUND CLEAR` and `VOICE`
+    for the four APU voices (including `PULSE`, `SWEEP`, `DURATION` and `ENVELOPE`).
+  - On the NES, `TEXTAT` and `CHARAT` take the nametable number as their first argument and
+    have no colour argument: `TEXTAT nametable, x, y, text`.
+  - Statements that cannot work on the NES (`PRINT`, `INPUT`, file I/O, `ON RASTER`, `ON TIMER`,
+    `BORDER`, `ST()`, `TI()` and others) are rejected at compile time with a clear error.
+  - Variables are cleared at reset, so there is no need for `-z`. The compiler warns when
+    variables overflow into the function and string stacks.
+- `ENVELOPE` is now the preferred `VOICE` sub-command for envelope control. `ADSR` is
+  deprecated on all targets and remains an accepted alias.
+
+## Bugfixes and improvements
+
+- The runtime library is now ROM-safe on all targets: it no longer contains self-modifying code
+  or inline variables. Library state moved to the variable segment, IRQ handler addresses are
+  stored in RAM, and the MEGA65 DMA job lists run from RAM. Compiled programs can therefore
+  run from ROM or a ROM cartridge.
+- String concatenation no longer uses fixed intermediate string buffers.
+- `RND` no longer returns 0 until `RANDOMIZE` is called, as it now starts from a nonzero seed.
+- Fixed a misspelled symbol in the X16 IRQ setup.
+- Fixed the X16 voice load and save code writing into the library code.
+- Fixed `ERR()` and `ON ERROR` not importing the runtime error routine.
+
+# Version 3.2.2
+
+## Bugfixes and improvements
+
+- Fixed misinterpreted control codes in string literals (#314)
+- Fixed corrupted stack on early exit from a `SELECT CASE` block with `EXIT`, `RETURN`,
+  `EXIT FUNCTION` or by leaving a surrounding loop (#315)
+- Fixed a further `TI()` bug (#316)
+- Fixed grammar bug in `CHARSET` (#317)
+
+# Version 3.2.1
+
+## Bugfixes and improvements
+
+- Fixed wrong byte order in `TI()` (#310)
+- Fixed syntax error on `ON RASTER n GOSUB` (#311)
+- Fixed double escaping of command line arguments (#312)
+- Fixed compiler error when `IF` is followed by a non-byte expression (#313)
+
+# Version 3.2.0
+
+## New features
+
+- Commander X16 and MEGA65 targets are now incorporated to the stable branch.
+- Added VIC-20 16 KB and 24 KB targets.
+- `OPTION ASCII` emits strings as ASCII instead of PETSCII.
+- `STATIC` routines support the `FAST` modifier and `FAST` parameters.
+- `INCBIN` accepts an optional offset parameter.
+- Added `LOCATE` support for PET.
+- Added `-z` command line option to zero- fill variable memory
 
 ## Breaking changes
 
@@ -23,6 +92,17 @@
 - Untyped constant arguments match any numeric parameter type that can hold their value when
   resolving overloaded routines.
 - A `FOR` loop with an unsigned counter and a negative constant `STEP` is now an error.
+
+## Bugfixes and improvements
+
+- Fixed `SELECT CASE` comparisons, including range cases.
+- Fixed `DATA` statements without an explicit type.
+- Fixed PET `PRINT TAB` behavior.
+- Fixed `VOICE` command.
+- Fixed float constant folding in comparisons and division chains.
+- Fixed error where the compiler failed to resolve shared routine prototypes.
+- Fixed the `-l` command-line switch and improved argument quoting on Windows.
+- Optimizer improvements
 
 # Version 3.1.13
 

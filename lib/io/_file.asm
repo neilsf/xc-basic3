@@ -1,32 +1,90 @@
+	IF TARGET & pet
+		IF TARGET == pet2001 ; ROM 1
+STATUS		EQU $020C
+FNAME_PTR   EQU $F9
+FNAME_LEN   EQU $EE
+DEVICE_NO   EQU $F1
+SECONDARY_D EQU $F0
+MEM_ADDR    EQU $F7
+END_ADDR	EQU $E5
+LOADVERIF   EQU $020B
+SEND_FNAME  EQU $F462
+SEND_TALK   EQU $F0B6
+SEND_CMD    EQU $F12C
+READBYTE    EQU $F187
+UNTALK      EQU $EF18
+STOPKEY     EQU $F339
+		ELSE ; ROM 2 & ROM 4
+STATUS 		EQU $96
+FNAME_PTR   EQU $DA
+FNAME_LEN   EQU $D1
+DEVICE_NO   EQU $D4
+SECONDARY_D EQU $D3
+MEM_ADDR    EQU $FB
+END_ADDR	EQU $C9
+LOADVERIF   EQU $9D
+		IF (TARGET & $FFF0) == pet3 ; ROM 2
+SEND_FNAME  EQU $F466
+SEND_TALK   EQU $F0B6
+SEND_CMD    EQU $F128
+READBYTE    EQU $F18C
+READ_DATA   EQU $F355
+		ELSE ; ROM 4
+SEND_FNAME  EQU $F4A5
+SEND_TALK   EQU $F0D2
+SEND_CMD    EQU $F143
+READBYTE    EQU $F1C0
+READ_DATA   EQU $F38F
+		ENDIF
+		ENDIF
+	ELSE
+STATUS 		EQU $90 ; KERNAL I/O STATUS
+	ENDIF
+
 	; Calls SETNAM with string on stack
 	; {1} = 0 name is empty
 	; {1} = 1 name is not empty
 	MAC setnam
-	IF {1} == 1
-	ldx SP
-	inx
-	lda STRING_WORKAREA,x
-	inx
-	ldy #>STRING_WORKAREA
-	ELSE
-	lda #$00 ; no filename
-    tax
-    tay
-	ENDIF
-	kerncall KERNAL_SETNAM
-	IF {1} == 1
-	import I_STRSCRATCH
-	jsr STRSCRATCH
-	ENDIF
+		IF {1} == 1
+			ldx SP
+			inx
+			lda STRING_WORKAREA,x
+			inx
+			ldy #>STRING_WORKAREA
+		ELSE
+			lda #$00 ; no filename
+			tax
+			tay
+		ENDIF
+		IF TARGET & pet
+			sta FNAME_LEN
+			stx FNAME_PTR
+			sty FNAME_PTR + 1
+		ELSE
+			kerncall KERNAL_SETNAM
+		ENDIF
+		IF {1} == 1
+			import I_STRSCRATCH
+			jsr STRSCRATCH
+		ENDIF
 	ENDM
 	
 	MAC setlfs
-	pla
-	tay
-	pla
-	tax
-	pla
-	kerncall KERNAL_SETLFS
+		IF TARGET & pet
+			pla
+			ora #$60
+			sta SECONDARY_D
+			pla
+			sta DEVICE_NO
+			pla ; Logical number discarded
+		ELSE
+			pla
+			tay
+			pla
+			tax
+			pla
+			kerncall KERNAL_SETLFS
+		ENDIF
 	ENDM
 	
 	MAC open
@@ -173,52 +231,131 @@ I_BINREAD SUBROUTINE
 	; load 1: load at address stored in file
 	; load 0: load at a specified address 
 	MAC load
-	IF USEIRQ == 1
-	jsr IRQRESET
-	ENDIF
-	; get address
-	IF {1} == 0
-	pla
-	tay
-	pla
-	tax
-	ENDIF
-	lda #$00
-	kerncall KERNAL_LOAD
-	bcc .q
-	import I_RUNTIME_ERROR
-	jmp RUNTIME_ERROR
+		IF USEIRQ == 1
+			jsr IRQRESET
+		ENDIF
+		IF TARGET & pet
+			IF {1} == 0
+				pla
+				sta MEM_ADDR + 1
+				pla
+				sta MEM_ADDR
+			ENDIF
+			lda #$00
+			sta LOADVERIF
+			sta STATUS
+			lda #$60 ; the PET ROM always loads with secondary address 0 (|$60)
+			sta SECONDARY_D
+			jsr SEND_FNAME
+			jsr SEND_TALK
+			lda SECONDARY_D
+			jsr SEND_CMD
+			jsr READBYTE
+			IF {1} == 1
+				sta MEM_ADDR ; load address from file header (low byte)
+			ENDIF
+			lda STATUS
+			lsr
+			lsr
+			bcc .cont
+			kerncall KERNAL_CLALL
+			lda #ERR_FILE_NOT_FOUND
+			import I_RUNTIME_ERROR
+			jmp RUNTIME_ERROR
+.cont
+			jsr READBYTE
+			IF {1} == 1
+				sta MEM_ADDR + 1
+			ENDIF
+			IF TARGET == pet2001
+				import I_PET1_READDATA
+				jsr PET1_READDATA
+			ELSE
+				jsr READ_DATA
+			ENDIF
+		ELSE
+			IF {1} == 0
+				pla
+				tay
+				pla
+				tax
+			ENDIF
+			lda #$00
+			kerncall KERNAL_LOAD
+			bcc .q
+			import I_RUNTIME_ERROR
+			jmp RUNTIME_ERROR
+		ENDIF
 .q:
-	IF USEIRQ == 1
-	jsr IRQSETUP
-	ENDIF
+		IF USEIRQ == 1
+			jsr IRQSETUP
+		ENDIF
 	ENDM
 	
 	; Save routine
 	MAC save
-	; get start address
-	IF USEIRQ == 1
-	jsr IRQRESET
-	ENDIF
-	pla
-	sta R0 + 1
-	pla
-	sta R0
-	pla
-	tay
-	pla
-	tax
-	lda #R0
-	kerncall KERNAL_SAVE
-	bcc .q
-	import I_RUNTIME_ERROR
-	jmp RUNTIME_ERROR
-.q:
-	IF USEIRQ == 1
-	jsr IRQSETUP
-	ENDIF
+		IF USEIRQ == 1
+			jsr IRQRESET
+		ENDIF
+		IF TARGET & pet
+			pla
+			sta MEM_ADDR + 1
+			pla
+			sta MEM_ADDR
+			pla
+			sta END_ADDR + 1
+			pla
+			sta END_ADDR
+			lda #$00
+			sta STATUS
+		ELSE
+			pla
+			sta R0 + 1
+			pla
+			sta R0
+			pla
+			tay
+			pla
+			tax
+			lda #R0	
+		ENDIF
+		IF TARGET & pet
+			jsr KERNAL_SAVE
+			lda STATUS
+			and #$83 ; time-out (bits 0,1), device not present (bit 7)
+			beq .q
+			lda #ERR_DEVICE_NOT_PRESENT
+			import I_RUNTIME_ERROR
+			jmp RUNTIME_ERROR
+		ELSE
+			kerncall KERNAL_SAVE
+			bcc .q
+			import I_RUNTIME_ERROR
+			jmp RUNTIME_ERROR
+		ENDIF
+.q
+		IF USEIRQ == 1
+			jsr IRQSETUP
+		ENDIF
 	ENDM
 	
+	IFCONST I_PET1_READDATA_IMPORTED
+PET1_READDATA SUBROUTINE
+.loop
+	jsr STOPKEY
+	ldx STATUS
+	bne .done
+	jsr READBYTE
+	ldy #$00
+	sta (MEM_ADDR),y
+	inc MEM_ADDR
+	bne .loop
+	inc MEM_ADDR + 1
+	jmp .loop
+.done
+	jmp UNTALK
+	ENDIF
+
 	; Read string from file
 	; logical file no in A
 	IFCONST I_STRREAD_IMPORTED
